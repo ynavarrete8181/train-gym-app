@@ -8,7 +8,7 @@ import AppCard from "../../../components/common/AppCard";
 import { colors } from "../../../theme/colors";
 import { getScreenBottomPadding } from "../../../theme/layout";
 import { obtenerMisMembresias } from "../../../features/membresias/services/misMembresiasService";
-import { dinero, estadoMembresia, fechaCorta } from "../../../features/membresias/components/MembresiaAsignadaCard";
+import { dinero, esPaseDiario, estadoMembresia, fechaCorta, vigenciaPase } from "../../../features/membresias/components/MembresiaAsignadaCard";
 import CicloVidaMembresiaCard from "../../../features/membresias/components/CicloVidaMembresiaCard";
 
 function Row({label,value}) {
@@ -46,10 +46,15 @@ export default function DetalleMembresiaPage() {
         <Section title={m.plan_nombre || "Membresía"}>
           <Text style={[styles.status,{color:status.tint}]}>{status.label}</Text>
           <Row label="Contrato" value={m.codigo_contrato}/>
-          <Row label="Tipo" value={m.tipo_producto}/>
+          <Row label="Tipo" value={esPaseDiario(m) ? "Pase diario" : "Membresía"}/>
           <Row label="Modalidad" value={m.modalidad_nombre || "No aplica"}/>
-          <Row label="Fecha de inicio" value={fechaCorta(m.fecha_inicio)}/>
-          <Row label="Vigencia actual hasta" value={fechaCorta(m.fecha_fin_vigente || m.fecha_fin)}/>
+          {esPaseDiario(m) ? <>
+            <Row label="Vigencia del pase" value={vigenciaPase(m)}/>
+            <Row label="Último día pagado" value={fechaCorta(m.fecha_fin)}/>
+          </> : <>
+            <Row label="Fecha de inicio" value={fechaCorta(m.fecha_inicio)}/>
+            <Row label="Vigencia actual hasta" value={fechaCorta(m.fecha_fin_vigente || m.fecha_fin)}/>
+          </>}
           {m.fecha_fin_original && String(m.fecha_fin_original).slice(0,10)
             !== String(m.fecha_fin).slice(0,10)
             ? <Row label="Vencimiento originalmente pactado" value={fechaCorta(m.fecha_fin_original)}/> : null}

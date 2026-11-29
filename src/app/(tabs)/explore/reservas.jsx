@@ -56,6 +56,28 @@ const formatLongDate = (value) => {
 };
 
 const formatTime = (value) => String(value || "").slice(0, 5);
+const formatDayMonth = (value) => (value ? `${String(value).slice(8, 10)}/${String(value).slice(5, 7)}` : "");
+
+/** Horas que faltan para el inicio de la reserva (hora de Ecuador, UTC-5). */
+const hoursUntil = (fecha, hora) => {
+  const inicio = new Date(`${fecha}T${String(hora || "00:00").slice(0, 5)}:00-05:00`);
+  return (inicio.getTime() - Date.now()) / 3600000;
+};
+
+/** Cupo semanal (lunes a domingo) que envía la API con cada membresía. */
+const weekStatus = (membership, date) => {
+  const semana = membership?.semana;
+  if (!semana || semana.ilimitado) return { full: false, text: semana ? "Sin límite de días por semana" : "" };
+  const yaReservado = date && (semana.fechas_usadas || []).includes(date);
+  const full = semana.restantes === 0 && !yaReservado;
+  const rango = `del ${formatDayMonth(semana.semana_inicio)} al ${formatDayMonth(semana.semana_fin)}`;
+  return {
+    full,
+    text: full
+      ? `Ya usaste tus ${semana.limite} días de la semana ${rango}.`
+      : `Te quedan ${semana.restantes} de ${semana.limite} días en la semana ${rango}.`,
+  };
+};
 
 export default function ReservasPage() {
   const insets = useSafeAreaInsets();
@@ -83,6 +105,8 @@ export default function ReservasPage() {
   const selectedMembership = useMemo(() => {
     return memberships.find((item) => item.socio_membresia_id === selectedMembershipId) || null;
   }, [memberships, selectedMembershipId]);
+
+  const week = useMemo(() => weekStatus(selectedMembership, selectedDate), [selectedMembership, selectedDate]);
 
   const loadData = useCallback(async (date = selectedDate, membershipOverride = null, options = {}) => {
     setLoading(true);
@@ -144,6 +168,10 @@ export default function ReservasPage() {
 
   const handleReserve = (item) => {
     if (item.disponibles <= 0 || savingId) return;
+    if (week.full) {
+      setMessage(week.text);
+      return;
+    }
     if (!selectedMembership) {
       setMessage("Selecciona una membresía o sede antes de reservar.");
       return;
@@ -206,9 +234,13 @@ export default function ReservasPage() {
   const handleCancel = (item) => {
     if (cancelingId) return;
 
+    const late = hoursUntil(item.fecha, item.hora_inicio) < 2;
     Alert.alert(
       "Cancelar reserva",
-      `¿Deseas cancelar tu reserva del ${item.fecha} a las ${String(item.hora_inicio || "").slice(0, 5)}?`,
+      `¿Deseas cancelar tu reserva del ${item.fecha} a las ${String(item.hora_inicio || "").slice(0, 5)}?`
+        + (late
+          ? "\n\nFaltan menos de 2 horas: este día contará como usado en tu semana."
+          : "\n\nRecuperarás ese día para reservar otro de la misma semana."),
       [
         { text: "Cerrar", style: "cancel" },
         {
@@ -218,8 +250,8 @@ export default function ReservasPage() {
             setCancelingId(item.id);
             setMessage("");
             try {
-              await cancelReservation(item.id);
-              setMessage("Reserva cancelada correctamente.");
+              const result = await cancelReservation(item.id);
+              setMessage(result?.message || "Reserva cancelada correctamente.");
               await loadData();
             } catch (error) {
               console.error("Error canceling reservation:", error);
@@ -317,6 +349,11 @@ export default function ReservasPage() {
                             {item.membresia_nombre}
                           </Text>
                           <Text style={styles.membershipDate}>hasta {item.fecha_fin}</Text>
+                          {item.semana && !item.semana.ilimitado ? (
+                            <Text style={styles.membershipDate}>
+                              {item.semana.dias_usados} de {item.semana.limite} días esta semana
+                            </Text>
+                          ) : null}
                         </TouchableOpacity>
                       );
                     })}
@@ -346,6 +383,17 @@ export default function ReservasPage() {
                       );
                     })}
                   </ScrollView>
+                </View>
+              ) : null}
+
+              {selectedMembership && selectedDate && week.text ? (
+                <View style={[styles.weekBanner, week.full && styles.weekBannerFull]}>
+                  <MaterialCommunityIcons
+                    name={week.full ? "calendar-remove-outline" : "calendar-week"}
+                    size={18}
+                    color={week.full ? "#B45309" : colors.primaryStrong}
+                  />
+                  <Text style={[styles.weekBannerText, week.full && styles.weekBannerTextFull]}>{week.text}</Text>
                 </View>
               ) : null}
 
@@ -390,7 +438,7 @@ export default function ReservasPage() {
                       </View>
 
                       {items.map((item) => {
-                        const full = item.disponibles <= 0;
+                        const full = item.disponibles <= 0 || week.full;
                         return (
                           <View key={item.id} style={[styles.slotCard, full && styles.slotCardFull]}>
                             <View style={styles.slotTop}>
@@ -402,7 +450,7 @@ export default function ReservasPage() {
                                 </View>
                               </View>
                               <AppBadge tone={full ? "danger" : "success"}>
-                                {full ? "Sin cupos" : `${item.disponibles} cupos`}
+                                {item.disponibles <= 0 ? "Sin cupos" : week.full ? "Semana completa" : `${item.disponibles} cupos`}
                               </AppBadge>
                             </View>
 
@@ -412,6 +460,12 @@ export default function ReservasPage() {
                                 <MaterialCommunityIcons name="account-group-outline" size={16} color={colors.textSoft} />
                                 <Text style={styles.rowMeta}>{item.disponibles} de {item.capacidad} cupos disponibles</Text>
                               </View>
+                              {item.entrenador_nombre ? (
+                                <View style={styles.slotMetaRow}>
+                                  <MaterialCommunityIcons name="whistle-outline" size={16} color={colors.textSoft} />
+                                  <Text style={styles.rowMeta}>Con {item.entrenador_nombre}</Text>
+                                </View>
+                              ) : null}
                             </View>
 
                             <View style={styles.slotFooter}>
@@ -419,7 +473,7 @@ export default function ReservasPage() {
                                 {selectedMembership?.sede_nombre || sede}
                               </Text>
                               <OutlineButton
-                                label={savingId === item.id ? "..." : full ? "Lleno" : "Reservar"}
+                                label={savingId === item.id ? "..." : item.disponibles <= 0 ? "Lleno" : week.full ? "Sin días" : "Reservar"}
                                 icon={full ? "lock-outline" : "check"}
                                 disabled={full || savingId === item.id}
                                 onPress={() => handleReserve(item)}
@@ -495,6 +549,7 @@ export default function ReservasPage() {
                       </View>
 
                       {/* Footer Actions */}
+                      {item.estado === "RESERVADA" ? (
                       <View style={styles.actionFooter}>
                         {item.fecha === new Date().toLocaleDateString("en-CA", {timeZone: "America/Guayaquil"}) || 
                          item.fecha === new Date().toISOString().split('T')[0] ? (
@@ -532,6 +587,7 @@ export default function ReservasPage() {
                           )}
                         </TouchableOpacity>
                       </View>
+                      ) : null}
                     </AppCard>
                   );
                 })}
@@ -611,6 +667,27 @@ export default function ReservasPage() {
 }
 
 const styles = StyleSheet.create({
+  weekBanner: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+    paddingHorizontal: 12,
+    paddingVertical: 10,
+    borderRadius: 12,
+    backgroundColor: "#EFF6FF",
+  },
+  weekBannerFull: {
+    backgroundColor: "#FEF3C7",
+  },
+  weekBannerText: {
+    flex: 1,
+    fontSize: 13,
+    fontWeight: "600",
+    color: colors.primaryStrong,
+  },
+  weekBannerTextFull: {
+    color: "#92400E",
+  },
   center: {
     alignItems: "center",
     justifyContent: "center",

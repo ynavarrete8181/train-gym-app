@@ -4,7 +4,31 @@ import { Text } from "react-native-paper";
 import AppCard from "../../../components/common/AppCard";
 import { colors } from "../../../theme/colors";
 
+const COLORES = {
+  ACTIVA: { tint: "#047857", bg: "#DFF7EC" },
+  VIGENTE_HOY: { tint: "#047857", bg: "#DFF7EC" },
+  DISPONIBLE: { tint: "#1D4ED8", bg: "#DBEAFE" },
+  CONGELADA: { tint: "#92400E", bg: "#FFF3D6" },
+  PENDIENTE_PAGO: { tint: "#92400E", bg: "#FFF3D6" },
+  VENCIDA: { tint: "#B91C1C", bg: "#FEE2E2" },
+  VIGENCIA_TERMINADA: { tint: "#B91C1C", bg: "#FEE2E2" },
+  CANCELADA: { tint: "#64748B", bg: "#F1F5F9" },
+};
+
+export const esPaseDiario = (m) => String(m?.tipo_producto || "").toUpperCase() === "PASE_DIARIO";
+
+/** Vigencia del pase diario asignada por el administrador (igual que en la web). */
+export const vigenciaPase = (m) => {
+  if (!m?.vigencia_fin) return "Sin límite";
+  return [m.vigencia_inicio && fechaCorta(m.vigencia_inicio), fechaCorta(m.vigencia_fin)].filter(Boolean).join(" — ");
+};
+
 export const estadoMembresia = (m) => {
+  // El API calcula el estado con la misma regla de la web (estado_presentacion).
+  if (m?.estado_presentacion?.codigo) {
+    const p = m.estado_presentacion;
+    return { label: p.label, ...(COLORES[p.codigo] || { tint: "#475569", bg: "#F1F5F9" }) };
+  }
   const codigo = String(m?.estado_consulta || m?.estado || "").toUpperCase();
   if (codigo === "ACTIVA" || codigo === "ACTIVO") return { label: "Activa", tint: "#047857", bg: "#DFF7EC" };
   if (codigo === "CONGELADA") return { label: "Congelada", tint: "#92400E", bg: "#FFF3D6" };
@@ -33,7 +57,14 @@ export default function MembresiaAsignadaCard({ membresia, onDetail }) {
       <View style={styles.details}>
         <Text style={styles.detail}>Modalidad: {membresia.modalidad_nombre || "No aplica"}</Text>
         <Text style={styles.detail}>Sede principal: {membresia.sede_nombre || "Sin especificar"}</Text>
-        <Text style={styles.detail}>Vigencia: {fechaCorta(membresia.fecha_inicio)} — {fechaCorta(membresia.fecha_fin)}</Text>
+        {esPaseDiario(membresia) ? (
+          <>
+            <Text style={styles.detail}>Vigencia del pase: {vigenciaPase(membresia)}</Text>
+            <Text style={styles.detail}>Último día pagado: {fechaCorta(membresia.fecha_fin)}</Text>
+          </>
+        ) : (
+          <Text style={styles.detail}>Vigencia: {fechaCorta(membresia.fecha_inicio)} — {fechaCorta(membresia.fecha_fin)}</Text>
+        )}
       </View>
       <Pressable accessibilityRole="button" style={styles.action} onPress={onDetail}>
         <Text style={styles.actionText}>Ver detalle de asignación</Text>

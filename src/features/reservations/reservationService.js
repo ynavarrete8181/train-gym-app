@@ -41,5 +41,6 @@ export const cancelReservation = async (reservationId, motivo = "Cancelada desde
     motivo,
   });
 
-  return data.data;
+  // message explica si recuperó el día o si cuenta como usado (cancelación tardía).
+  return { ...data.data, message: data.message };
 };
