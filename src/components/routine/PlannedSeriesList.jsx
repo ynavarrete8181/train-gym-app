@@ -10,6 +10,7 @@ const TYPE_LABELS = {
   LIBRE: "Libre",
   PORCENTAJE_RM: "% RM",
   PESO_FIJO: "Peso fijo",
+  KG: "Peso fijo",
   RPE: "RPE",
   TIEMPO: "Tiempo",
   DISTANCIA: "Distancia",

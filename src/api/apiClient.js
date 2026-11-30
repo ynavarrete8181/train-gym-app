@@ -30,6 +30,26 @@ apiClient.interceptors.request.use(async (config) => {
   return config;
 });
 
+// Sesión vencida: el token dura 12 horas. Cuando la API responde 401 a una
+// solicitud autenticada, la sesión local se cierra y la app vuelve al login
+// (antes cada pantalla mostraba "Verifica la conexión" sin salida).
+let alVencerSesion = null;
+export const onSesionVencida = (handler) => {
+  alVencerSesion = handler;
+};
+
+apiClient.interceptors.response.use(
+  (response) => response,
+  (error) => {
+    const url = String(error?.config?.url || "");
+    const conToken = Boolean(error?.config?.headers?.Authorization);
+    if (error?.response?.status === 401 && conToken && !url.includes("/base/auth/") && alVencerSesion) {
+      alVencerSesion();
+    }
+    return Promise.reject(error);
+  }
+);
+
 // Evita mostrar claves internas de traducción o mensajes técnicos del servidor.
 const isTranslationKey = (value) =>
   /^(?:validation|auth|passwords|errors)\.[a-z0-9_.-]+$/i.test(String(value || "").trim());

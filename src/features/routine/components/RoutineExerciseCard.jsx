@@ -9,7 +9,12 @@ const metric = (value, fallback = "—") => value === null || value === undefine
 
 export default function RoutineExerciseCard({ ejercicio, index, planId, week, day }) {
   const router = useRouter();
-  const objetivo = ejercicio.carga_objetivo == null ? "Sin carga indicada" : `${ejercicio.carga_objetivo} · ${ejercicio.tipo_carga || "carga"}`;
+  // Texto legible del objetivo (la API envía el código del tipo de carga).
+  const valorCarga = ejercicio.carga_objetivo == null ? null : Number(ejercicio.carga_objetivo);
+  const objetivo = valorCarga == null ? "Sin carga indicada"
+    : ejercicio.tipo_carga === "PORCENTAJE_RM" ? `${valorCarga}% del RM`
+      : ejercicio.tipo_carga === "RPE" ? `RPE ${valorCarga}`
+        : `${valorCarga} kg`;
   const plannedSeries = Array.isArray(ejercicio.series_planificadas) && ejercicio.series_planificadas.length
     ? ejercicio.series_planificadas
     : Array.from({ length: Number(ejercicio.series || 0) }, (_, i) => ({

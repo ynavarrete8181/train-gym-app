@@ -663,7 +663,8 @@ function normalizeNumericInput(value) {
 function getPlanTargetLabel(series, fallback) {
   const firstCalculated = series.find((serie) => serie?.prescripcion_carga?.carga_redondeada);
   if (firstCalculated?.target_load) {
-    return firstCalculated.target_load;
+    const porcentaje = firstCalculated.porcentaje_rm != null ? ` (${Number(firstCalculated.porcentaje_rm)}% RM)` : "";
+    return `${formatNumber(firstCalculated.prescripcion_carga.carga_redondeada)} kg${porcentaje}`;
   }
 
   return fallback || "Libre";

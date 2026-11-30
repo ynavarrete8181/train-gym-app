@@ -1,5 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
-import apiClient, { normalizeApiError } from "../api/apiClient";
+import apiClient, { normalizeApiError, onSesionVencida } from "../api/apiClient";
 import { clearSession, getStoredSession, saveSession } from "../api/authStorage";
 import { registerPushDevice } from "../features/notifications/pushNotificationService";
 
@@ -45,6 +45,15 @@ export function AuthProvider({ children }) {
 
     bootstrap();
   }, [persistSession]);
+
+  useEffect(() => {
+    onSesionVencida(async () => {
+      await clearSession();
+      setToken(null);
+      setUser(null);
+    });
+    return () => onSesionVencida(null);
+  }, []);
 
   useEffect(() => {
     if (!token || !user) {
