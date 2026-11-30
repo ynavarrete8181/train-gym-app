@@ -18,7 +18,8 @@ const currentDay = () => DIAS[(new Date().getDay() + 6) % 7][0];
 
 export default function RoutinePage() {
   const insets = useSafeAreaInsets();
-  const [week, setWeek] = useState(1);
+  // null: la primera carga pide la semana en curso al backend.
+  const [week, setWeek] = useState(null);
   const [day, setDay] = useState(currentDay);
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(true);
@@ -28,7 +29,9 @@ export default function RoutinePage() {
     setLoading(true);
     setError("");
     try {
-      setData(await consultarMiRutina(week, day));
+      const respuesta = await consultarMiRutina(week, day);
+      setData(respuesta);
+      if (week == null && respuesta?.semana) setWeek(Number(respuesta.semana));
     } catch (_err) {
       setData(null);
       setError("No se pudo consultar tu rutina. Verifica la conexión e intenta nuevamente.");

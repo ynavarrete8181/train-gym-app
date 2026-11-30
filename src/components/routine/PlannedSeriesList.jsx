@@ -114,13 +114,13 @@ function SerieInlineDetail({ serie }) {
 
       <Text style={{ color: colors.textSoft, fontSize: 12, fontWeight: "800", lineHeight: 17 }}>
         {prescription.carga_redondeada
-          ? "Carga de barra"
+          ? (prescription.barra_kg ? "Carga de barra" : "Carga indicada")
           : isMissingRmPrescription(serie)
             ? "Ingresa un RM estimado para calcular los pesos de esta sesión."
             : formatSerieTarget(serie)}
       </Text>
 
-      {prescription.carga_redondeada ? (
+      {prescription.carga_redondeada && prescription.barra_kg ? (
         <BarSetupLines prescription={prescription} />
       ) : null}
 
