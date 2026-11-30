@@ -2,7 +2,7 @@ import { MaterialCommunityIcons } from "@expo/vector-icons";
 import { Pressable, StyleSheet, View } from "react-native";
 import { Text } from "react-native-paper";
 import AppCard from "../../../components/common/AppCard";
-import { colors } from "../../../theme/colors";
+import { colors } from "../../../styles/colors";
 
 export default function MembershipSummary({ membership, onPress }) {
   // Mismo estado que Mis membresías y la web (estado_presentacion del backend).

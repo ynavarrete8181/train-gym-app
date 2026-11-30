@@ -1,6 +1,6 @@
 import { Redirect } from "expo-router";
 import LoadingView from "../components/common/LoadingView";
-import { useAuth } from "../context/AuthContext";
+import { useAuth } from "../contexts/AuthContext";
 
 export default function IndexPage() {
   const { booting, isAuthenticated, user } = useAuth();

@@ -2,7 +2,7 @@ import { StyleSheet, View } from "react-native";
 import { MaterialCommunityIcons } from "@expo/vector-icons";
 import { Text } from "react-native-paper";
 import AppCard from "../../../components/common/AppCard";
-import { colors } from "../../../theme/colors";
+import { colors } from "../../../styles/colors";
 import { fechaCorta } from "./MembresiaAsignadaCard";
 
 /**

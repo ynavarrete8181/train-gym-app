@@ -1,2 +1,2 @@
-import ClientePortalPage from "../../../features/portal/ClientePortalPage";
+import ClientePortalPage from "../../../features/portal/pages/ClientePortalPage";
 export default function ResultadosPage() { return <ClientePortalPage modo="resultados" />; }

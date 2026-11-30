@@ -1,7 +1,7 @@
 import { MaterialCommunityIcons } from "@expo/vector-icons";
 import { Pressable, StyleSheet, View } from "react-native";
 import { Text } from "react-native-paper";
-import { colors } from "../../../theme/colors";
+import { colors } from "../../../styles/colors";
 
 const shortcuts = [
   { title: "Rutina", icon: "dumbbell", route: "/(tabs)/routine" },

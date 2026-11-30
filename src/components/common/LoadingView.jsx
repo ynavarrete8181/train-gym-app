@@ -1,7 +1,7 @@
 import { View } from "react-native";
 import { ActivityIndicator, Text } from "react-native-paper";
-import { appStyles } from "../../theme/theme";
-import { colors } from "../../theme/colors";
+import { appStyles } from "../../styles/theme";
+import { colors } from "../../styles/colors";
 
 export default function LoadingView({ message = "Cargando..." }) {
   return (

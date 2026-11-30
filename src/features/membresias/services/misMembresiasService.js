@@ -1,4 +1,4 @@
-import apiClient from "../../../api/apiClient";
+import apiClient from "../../../services/apiClient";
 
 export async function obtenerMisMembresias() {
   const response = await apiClient.get("/app/mis-membresias");

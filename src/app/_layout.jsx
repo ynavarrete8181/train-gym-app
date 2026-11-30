@@ -2,8 +2,8 @@ import { Stack } from "expo-router";
 import { StatusBar } from "expo-status-bar";
 import { PaperProvider } from "react-native-paper";
 import { SafeAreaProvider } from "react-native-safe-area-context";
-import { AuthProvider } from "../context/AuthContext";
-import { appTheme } from "../theme/theme";
+import { AuthProvider } from "../contexts/AuthContext";
+import { appTheme } from "../styles/theme";
 
 export default function RootLayout() {
   return (

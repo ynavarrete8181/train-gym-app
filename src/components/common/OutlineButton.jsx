@@ -1,7 +1,7 @@
 import { Text, TouchableOpacity } from "react-native";
 import { MaterialCommunityIcons } from "@expo/vector-icons";
-import { colors } from "../../theme/colors";
-import { radius } from "../../theme/radius";
+import { colors } from "../../styles/colors";
+import { radius } from "../../styles/radius";
 
 export default function OutlineButton({ label, icon, onPress, color = colors.accent, style, disabled = false }) {
   const actionColor = disabled ? colors.textSoft : color;

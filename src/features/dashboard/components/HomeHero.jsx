@@ -1,8 +1,8 @@
 import { MaterialCommunityIcons } from "@expo/vector-icons";
 import { Image, Pressable, StyleSheet, View } from "react-native";
 import { Text } from "react-native-paper";
-import { colors } from "../../../theme/colors";
-import { getScreenTopPadding } from "../../../theme/layout";
+import { colors } from "../../../styles/colors";
+import { getScreenTopPadding } from "../../../styles/layout";
 
 const LOGO = require("../../../../assets/images/revive-official-home.png");
 

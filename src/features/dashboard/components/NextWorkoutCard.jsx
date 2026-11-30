@@ -2,7 +2,7 @@ import { MaterialCommunityIcons } from "@expo/vector-icons";
 import { Pressable, StyleSheet, View } from "react-native";
 import { Text } from "react-native-paper";
 import AppCard from "../../../components/common/AppCard";
-import { colors } from "../../../theme/colors";
+import { colors } from "../../../styles/colors";
 
 export default function NextWorkoutCard({ booking, plan, onBooking, onRoutine }) {
   if (!booking && !plan) return null;

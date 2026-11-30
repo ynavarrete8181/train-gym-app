@@ -1,5 +1,5 @@
 import { Button } from "react-native-paper";
-import { colors } from "../../theme/colors";
+import { colors } from "../../styles/colors";
 
 export default function AppButton({
   mode = "outlined",
