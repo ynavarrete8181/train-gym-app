@@ -6,6 +6,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import AppHeader from "../../components/common/AppHeader";
 import AppCard from "../../components/common/AppCard";
 import RoutineExerciseCard from "../../features/routine/components/RoutineExerciseCard";
+import PizarraDelDia from "../../features/routine/components/PizarraDelDia";
 import { consultarMiRutina } from "../../features/routine/services/memberRoutineService";
 import { colors } from "../../theme/colors";
 import { getScreenBottomPadding } from "../../theme/layout";
@@ -59,16 +60,20 @@ export default function RoutinePage() {
         <Text style={styles.noticeText}>{error}</Text>
         <Pressable onPress={load} style={styles.retry}><Text style={styles.retryText}>Reintentar</Text></Pressable>
       </AppCard> : null}
-      {!error && data && estado !== "DISPONIBLE" ? <AppCard style={styles.notice}>
+      {/* Sin plan propio: se muestra la pizarra del día de su sede. */}
+      {!error && data && estado === "SIN_PLAN_ENTRENAMIENTO" ? <PizarraDelDia refreshKey={data} /> : null}
+      {!error && data && estado !== "DISPONIBLE" && estado !== "SIN_PLAN_ENTRENAMIENTO" ? <AppCard style={styles.notice}>
         <MaterialCommunityIcons name="clipboard-text-off-outline" size={39} color={colors.accentDark}/>
-        <Text style={styles.title}>{estado === "SIN_MEMBRESIA_VIGENTE" ? "Sin membresía vigente" : estado === "SIN_PLAN_ENTRENAMIENTO" ? "Sin rutina asignada" : "Rutina no disponible"}</Text>
+        <Text style={styles.title}>Rutina no disponible</Text>
         <Text style={styles.noticeText}>{data.mensaje || "Consulta con el gimnasio para configurar tu entrenamiento."}</Text>
       </AppCard> : null}
       {!error && estado === "DISPONIBLE" ? <>
         <AppCard style={styles.summary}>
-          <Text style={styles.eyebrow}>MI MEMBRESÍA</Text>
-          <Text style={styles.memberTitle}>{data.membresia?.nombre}</Text>
-          <View style={styles.divider}/>
+          {data.membresia ? <>
+            <Text style={styles.eyebrow}>MI MEMBRESÍA</Text>
+            <Text style={styles.memberTitle}>{data.membresia.nombre}</Text>
+            <View style={styles.divider}/>
+          </> : null}
           <Text style={styles.eyebrow}>PLAN DE ENTRENAMIENTO</Text>
           <Text style={styles.planTitle}>{data.plan?.nombre}</Text>
           {data.plan?.objetivo ? <Text style={styles.objective}>{data.plan.objetivo}</Text> : null}
