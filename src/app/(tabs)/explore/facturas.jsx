@@ -265,7 +265,7 @@ export default function FacturasPage() {
               <td style="font-size: 13px; color: #0F172A; font-weight: 700; padding: 4px 0; text-align: right;">$${parseFloat(factura.iva || 0).toFixed(2).replace(".", ",")}</td>
             </tr>
             <tr style="border-top: 1.5px solid #0F172A;">
-              <td style="font-size: 16px; font-weight: 850; color: #0F172A; padding: 8px 0; text-align: left;">${estadoPagoTexto === 'PAGADO' ? 'Total Pagado:' : 'Total Pendiente:'}</td>
+              <td style="font-size: 16px; font-weight: 850; color: #0F172A; padding: 8px 0; text-align: left;">${estadoPagoTexto === 'PAGADO' ? 'Total Pagado:' : estadoPagoTexto === 'ANULADA' ? 'Total anulado:' : 'Total Pendiente:'}</td>
               <td style="font-size: 18px; font-weight: 900; color: #0F172A; padding: 8px 0; text-align: right;">${formattedTotal}</td>
             </tr>
           </table>
