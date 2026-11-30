@@ -1,10 +1,11 @@
 import { useState, useEffect, useCallback } from "react";
-import { getDashboardSummary } from "./dashboardService";
+import { getComunicadosInicio, getDashboardSummary, registrarPresenciaApp } from "./dashboardService";
 import { obtenerProductosTienda } from "../tienda/services/tiendaService";
 
 export const useDashboard = () => {
   const [data, setData] = useState(null);
   const [productos, setProductos] = useState([]);
+  const [comunicados, setComunicados] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
 
@@ -14,6 +15,9 @@ export const useDashboard = () => {
     try {
       const summary = await getDashboardSummary();
       setData(summary || {});
+      // Ni los comunicados ni la presencia deben bloquear el Home.
+      registrarPresenciaApp().catch(() => {});
+      getComunicadosInicio().then(setComunicados).catch(() => setComunicados([]));
       const sedeId = summary?.sede_id || summary?.membresia?.sede_id || summary?.usuario?.sede_id || null;
       try {
         const catalog = await obtenerProductosTienda(sedeId);
@@ -35,5 +39,5 @@ export const useDashboard = () => {
     loadDashboard();
   }, [loadDashboard]);
 
-  return { data, productos, ficha: null, loading, error, reload: loadDashboard };
+  return { data, productos, comunicados, ficha: null, loading, error, reload: loadDashboard };
 };

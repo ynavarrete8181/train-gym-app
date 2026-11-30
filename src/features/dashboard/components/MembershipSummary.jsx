@@ -5,9 +5,12 @@ import AppCard from "../../../components/common/AppCard";
 import { colors } from "../../../theme/colors";
 
 export default function MembershipSummary({ membership, onPress }) {
-  const status = String(membership?.estado_consulta || membership?.estado || "").toUpperCase();
-  const active = Boolean(membership) && (!status || status === "ACTIVA" || status === "ACTIVO" || status === "VIGENTE");
+  // Mismo estado que Mis membresías y la web (estado_presentacion del backend).
+  const presentacion = membership?.estado_presentacion;
+  const status = String(presentacion?.codigo || membership?.estado_consulta || membership?.estado || "").toUpperCase();
+  const active = Boolean(membership) && (!status || ["ACTIVA", "ACTIVO", "VIGENTE", "VIGENTE_HOY"].includes(status));
   const displayStatus = !membership ? "SIN MEMBRESÍA"
+    : presentacion?.label ? String(presentacion.label).toUpperCase()
     : active ? "ACTIVA" : status === "CONGELADA" ? "CONGELADA"
       : status === "PENDIENTE_PAGO" ? "PENDIENTE DE PAGO"
         : status === "VENCIDA" ? "VENCIDA"

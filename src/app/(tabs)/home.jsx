@@ -10,6 +10,7 @@ import { useDashboard } from "../../features/dashboard/useDashboard";
 import HomeHero from "../../features/dashboard/components/HomeHero";
 import MembershipSummary from "../../features/dashboard/components/MembershipSummary";
 import ProductsShowcase from "../../features/dashboard/components/ProductsShowcase";
+import ComunicadosCarousel from "../../features/dashboard/components/ComunicadosCarousel";
 import HomeShortcuts from "../../features/dashboard/components/HomeShortcuts";
 import NextWorkoutCard from "../../features/dashboard/components/NextWorkoutCard";
 import AppWatermarkBackground from "../../components/common/AppWatermarkBackground";
@@ -24,7 +25,7 @@ export default function HomePage() {
   const insets = useSafeAreaInsets();
   const scrollRef = useRef(null);
   const { user } = useAuth();
-  const { data, loading, reload, productos } = useDashboard();
+  const { data, loading, reload, productos, comunicados } = useDashboard();
   const [helpVisible, setHelpVisible] = useState(false);
   const { membresia, plan, usuario, proxima_reserva } = data || {};
 
@@ -51,6 +52,7 @@ export default function HomePage() {
           <MembershipSummary membership={membresia} onPress={() => router.push("/(tabs)/explore/mis-membresias")} />
         </View>
         <View style={styles.sections}>
+          <ComunicadosCarousel items={comunicados} />
           <ProductsShowcase products={productos} />
           <HomeShortcuts onNavigate={(path) => router.push(path)} />
           <NextWorkoutCard booking={proxima_reserva} plan={plan}
