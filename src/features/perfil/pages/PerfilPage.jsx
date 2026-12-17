@@ -23,7 +23,7 @@ export default function ProfilePage() {
   const documentId = getUserValue(user, ["cedula", "documento", "identificacion", "dni"], "No registrado");
   const email = getUserValue(user, ["email", "correo"], "Sin correo registrado");
   const phone = getUserValue(user, ["telefono", "phone", "celular"], "Sin telefono registrado");
-  const role = getUserValue(user, ["role", "rol", "perfil"], "CLIENTE");
+  const role = getUserValue(user, ["rol_nombre", "role", "rol", "perfil"], "CLIENTE");
   const sede = getUserValue(user, ["sede_nombre", "sede", "gym"], "Revive Sports");
 
   useRefreshOnFocus(scrollRef, reload, { skipInitial: true });

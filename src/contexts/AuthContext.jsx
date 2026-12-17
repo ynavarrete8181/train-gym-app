@@ -5,6 +5,17 @@ import { registerPushDevice } from "../features/notificaciones/services/pushNoti
 
 const AuthContext = createContext(null);
 
+// Funciones del rol (id_menu), las mismas que arman el menú de la web.
+// Se guardan con el usuario para mostrar u ocultar la sección de Gestión.
+const conPermisos = (usuario, menuItems) => {
+  if (!usuario) return null;
+  if (!Array.isArray(menuItems)) return usuario;
+  const permisos = menuItems.flatMap((grupo) => (grupo?.subItems || []).map((funcion) => funcion?.id_menu)).filter(Boolean);
+  return { ...usuario, permisos };
+};
+
+export const tienePermiso = (usuario, idMenu) => Array.isArray(usuario?.permisos) && usuario.permisos.includes(idMenu);
+
 export function AuthProvider({ children }) {
   const [user, setUser] = useState(null);
   const [token, setToken] = useState(null);
@@ -30,7 +41,7 @@ export function AuthProvider({ children }) {
 
         try {
           const { data: profile } = await apiClient.get("/base/auth/me");
-          const normalizedUser = profile?.datos?.usuario || profile?.user || profile?.usuario || null;
+          const normalizedUser = conPermisos(profile?.datos?.usuario || profile?.user || profile?.usuario || null, profile?.datos?.menuItems);
           if (!normalizedUser) throw new Error("La API no devolvió el usuario.");
           await persistSession(stored.accessToken, normalizedUser);
         } catch (_error) {
@@ -73,7 +84,7 @@ export function AuthProvider({ children }) {
         password: credentials?.password || "",
       });
       const nextToken = data?.datos?.token || data?.token || data?.access_token || null;
-      const nextUser = data?.datos?.usuario || data?.user || null;
+      const nextUser = conPermisos(data?.datos?.usuario || data?.user || null, data?.datos?.menuItems);
 
       if (!nextToken || !nextUser) {
         throw new Error("El backend no devolvió una sesión válida.");
@@ -92,7 +103,7 @@ export function AuthProvider({ children }) {
     }
 
     const { data: profile } = await apiClient.get("/base/auth/me");
-    const nextUser = profile?.datos?.usuario || profile?.user || profile?.usuario || null;
+    const nextUser = conPermisos(profile?.datos?.usuario || profile?.user || profile?.usuario || null, profile?.datos?.menuItems);
     if (!nextUser) throw new Error("La API no devolvió el usuario.");
     await persistSession(token, nextUser);
     return nextUser;

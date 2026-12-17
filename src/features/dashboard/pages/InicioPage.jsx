@@ -12,6 +12,7 @@ import MembershipSummary from "../components/MembershipSummary";
 import ProductsShowcase from "../../ventas/components/ProductsShowcase";
 import ComunicadosCarousel from "../../notificaciones/components/ComunicadosCarousel";
 import HomeShortcuts from "../components/HomeShortcuts";
+import GestionShortcuts from "../components/GestionShortcuts";
 import NextWorkoutCard from "../components/NextWorkoutCard";
 import AppWatermarkBackground from "../../../components/common/AppWatermarkBackground";
 import { colors } from "../../../styles/colors";
@@ -52,6 +53,7 @@ export default function HomePage() {
           <MembershipSummary membership={membresia} onPress={() => router.push("/(tabs)/explore/mis-membresias")} />
         </View>
         <View style={styles.sections}>
+          <GestionShortcuts user={user} onNavigate={(path) => router.push(path)} />
           <ComunicadosCarousel items={comunicados} />
           <ProductsShowcase products={productos} />
           <HomeShortcuts onNavigate={(path) => router.push(path)} />
