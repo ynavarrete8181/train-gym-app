@@ -68,7 +68,7 @@ export default function CuentasPorCobrarPage() {
             <Text style={styles.avisoTexto}>Estás en modo consulta: abre tu caja para cobrar.</Text>
             <AppButton mode="contained" compact onPress={() => router.push("/(tabs)/explore/ventas-caja")}>Abrir caja</AppButton>
           </View> : null}
-          <AppInput label="Buscar cliente, cédula o número" value={busqueda} onChangeText={setBusqueda} left={<TextInput.Icon icon="magnify" />} />
+          <AppInput label="Buscar cliente, cédula o número" value={busqueda} onChangeText={setBusqueda} autoCorrect={false} autoCapitalize="none" left={<TextInput.Icon icon="magnify" />} />
           {error ? <Text style={styles.error}>{error}</Text> : null}
         </View>}
         ListEmptyComponent={!cargando ? <EmptyState title={busqueda ? "Sin resultados" : "No hay cuentas pendientes"} subtitle={busqueda ? "Prueba con otro nombre o número." : "Todo está cobrado."} icon="check-circle-outline" /> : null}

@@ -3,7 +3,6 @@ import { Text } from "react-native-paper";
 import { MaterialCommunityIcons } from "@expo/vector-icons";
 import { colors } from "../../../styles/colors";
 import { dinero } from "../utils/dinero";
-import { METODOS_PAGO, redondear } from "./FormularioPago";
 
 // El servidor intenta enviar el comprobante al correo del cliente al quedar pagada la venta.
 const textoComprobante = (venta, correo) => {
@@ -13,20 +12,20 @@ const textoComprobante = (venta, correo) => {
   return "Venta registrada en tu caja.";
 };
 
-/** Confirmación tras un cobro: estado de la venta, vuelto y envío del comprobante. */
-export default function ResultadoCobro({ venta, pago, saldoAnterior }) {
+/** Confirmación tras un cobro: estado de la venta, formas de pago, cambio y comprobante. */
+export default function ResultadoCobro({ venta, pagos = [], metodosTexto, saldoAnterior }) {
   const pagada = String(venta?.estado || "").toUpperCase() === "PAGADA";
-  const correo = venta?.correo_comprobante;
-  const vuelto = pago?.efectivo_recibido ? redondear(pago.efectivo_recibido - pago.monto) : 0;
-  const metodo = METODOS_PAGO.find((m) => m.value === pago?.metodo_pago)?.label.toLowerCase();
+  const cobrado = pagos.reduce((suma, p) => suma + Number(p.monto || 0), 0);
+  const cambio = pagos.reduce((suma, p) => suma + Number(p.cambio_entregado || 0), 0);
 
   return <View style={styles.card}>
     <View style={styles.check}><MaterialCommunityIcons name="check" size={30} color={colors.success} /></View>
     <Text style={styles.titulo}>{pagada ? "Venta cobrada" : "Abono registrado"}</Text>
-    <Text style={styles.muted}>{venta?.numero} · {dinero(pago?.monto)} en {metodo}</Text>
-    {vuelto > 0 ? <Text style={styles.vuelto}>Vuelto: {dinero(vuelto)}</Text> : null}
-    {!pagada && saldoAnterior != null ? <Text style={styles.muted}>Queda pendiente {dinero(saldoAnterior - pago.monto)}.</Text> : null}
-    {pagada ? <Text style={[styles.muted, { textAlign: "center" }]}>{textoComprobante(venta, correo)}</Text> : null}
+    <Text style={[styles.muted, { textAlign: "center" }]}>{venta?.numero} · {dinero(cobrado)}</Text>
+    {metodosTexto ? <Text style={[styles.muted, { textAlign: "center" }]}>{metodosTexto}</Text> : null}
+    {cambio > 0 ? <Text style={styles.vuelto}>Cambio a entregar: {dinero(cambio)}</Text> : null}
+    {!pagada && saldoAnterior != null ? <Text style={styles.muted}>Queda pendiente {dinero(saldoAnterior - cobrado)}.</Text> : null}
+    {pagada ? <Text style={[styles.muted, { textAlign: "center" }]}>{textoComprobante(venta, venta?.correo_comprobante)}</Text> : null}
   </View>;
 }
 

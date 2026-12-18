@@ -9,7 +9,7 @@ import LoadingView from "../../../components/common/LoadingView";
 import { normalizeApiError } from "../../../services/apiClient";
 import { colors } from "../../../styles/colors";
 import { getScreenBottomPadding } from "../../../styles/layout";
-import FormularioPago from "../components/FormularioPago";
+import { PagosCobroEditor, usePagosCobro } from "../components/PagosCobroEditor";
 import ResultadoCobro from "../components/ResultadoCobro";
 import { cobrarSaldoCuenta, obtenerDetalleCuenta } from "../services/recepcionVentasService";
 import { dinero } from "../utils/dinero";
@@ -24,6 +24,8 @@ export default function CobrarCuentaPage() {
   const [enviando, setEnviando] = useState(false);
   const [error, setError] = useState("");
   const [resultado, setResultado] = useState(null);
+  const saldo = Number(venta?.saldo_pendiente || 0);
+  const cobro = usePagosCobro(saldo);
 
   useEffect(() => {
     let vigente = true;
@@ -36,13 +38,14 @@ export default function CobrarCuentaPage() {
 
   if (cargando) return <LoadingView message="Abriendo la cuenta..." />;
 
-  const saldo = Number(venta?.saldo_pendiente || 0);
-
-  const cobrar = async (pago) => {
+  const cobrar = async () => {
+    const problema = cobro.errorPagos();
+    if (problema) return setError(problema);
+    const pagos = cobro.pagosParaEnviar();
     setEnviando(true);
     setError("");
     try {
-      setResultado({ venta: await cobrarSaldoCuenta(id, pago), pago });
+      setResultado({ venta: await cobrarSaldoCuenta(id, pagos), pagos, metodosTexto: cobro.metodosTexto });
     } catch (e) {
       setError(normalizeApiError(e, "No se pudo registrar el cobro."));
     } finally {
@@ -56,7 +59,7 @@ export default function CobrarCuentaPage() {
     return <View style={styles.root}>
       <AppHeader showBack title="Cobro registrado" />
       <ScrollView contentContainerStyle={contenido}>
-        <ResultadoCobro venta={resultado.venta} pago={resultado.pago} saldoAnterior={saldo} />
+        <ResultadoCobro venta={resultado.venta} pagos={resultado.pagos} metodosTexto={resultado.metodosTexto} saldoAnterior={saldo} />
         <AppButton mode="contained" onPress={() => router.back()}>Volver a las cuentas</AppButton>
       </ScrollView>
     </View>;
@@ -80,7 +83,9 @@ export default function CobrarCuentaPage() {
               {Number(venta.total_pagado) > 0 ? <View style={styles.row}><Text style={styles.muted}>Pagado</Text><Text style={styles.valor}>{dinero(venta.total_pagado)}</Text></View> : null}
               <View style={styles.row}><Text style={styles.fuerte}>Saldo</Text><Text style={styles.saldo}>{dinero(saldo)}</Text></View>
             </View>
-            <FormularioPago total={saldo} permitirAbono enviando={enviando} error={error} onCobrar={cobrar} />
+            <PagosCobroEditor cobro={cobro} saldoCobro={saldo} />
+            {error ? <Text style={styles.error}>{error}</Text> : null}
+            <AppButton mode="contained" onPress={cobrar} loading={enviando} disabled={enviando}>Cobrar {dinero(cobro.totalPagos)}</AppButton>
           </> : <Text style={styles.error}>{error}</Text>}
         </ScrollView>
       </KeyboardAvoidingView>
