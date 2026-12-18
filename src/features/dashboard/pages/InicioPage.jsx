@@ -53,9 +53,9 @@ export default function HomePage() {
           <MembershipSummary membership={membresia} onPress={() => router.push("/(tabs)/explore/mis-membresias")} />
         </View>
         <View style={styles.sections}>
-          <GestionShortcuts user={user} onNavigate={(path) => router.push(path)} />
           <ComunicadosCarousel items={comunicados} />
           <ProductsShowcase products={productos} />
+          <GestionShortcuts user={user} onNavigate={(path) => router.push(path)} />
           <HomeShortcuts onNavigate={(path) => router.push(path)} />
           <NextWorkoutCard booking={proxima_reserva} plan={plan}
             onBooking={() => router.push("/(tabs)/explore/reservas")}
