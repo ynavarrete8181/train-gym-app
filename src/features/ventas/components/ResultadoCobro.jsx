@@ -13,7 +13,7 @@ const textoComprobante = (venta, correo) => {
 };
 
 /** Confirmación tras un cobro: estado de la venta, formas de pago, cambio y comprobante. */
-export default function ResultadoCobro({ venta, pagos = [], metodosTexto, saldoAnterior }) {
+export default function ResultadoCobro({ venta, pagos = [], metodosTexto, saldoAnterior, nota }) {
   const pagada = String(venta?.estado || "").toUpperCase() === "PAGADA";
   const cobrado = pagos.reduce((suma, p) => suma + Number(p.monto || 0), 0);
   const cambio = pagos.reduce((suma, p) => suma + Number(p.cambio_entregado || 0), 0);
@@ -25,7 +25,8 @@ export default function ResultadoCobro({ venta, pagos = [], metodosTexto, saldoA
     {metodosTexto ? <Text style={[styles.muted, { textAlign: "center" }]}>{metodosTexto}</Text> : null}
     {cambio > 0 ? <Text style={styles.vuelto}>Cambio a entregar: {dinero(cambio)}</Text> : null}
     {!pagada && saldoAnterior != null ? <Text style={styles.muted}>Queda pendiente {dinero(saldoAnterior - cobrado)}.</Text> : null}
-    {pagada ? <Text style={[styles.muted, { textAlign: "center" }]}>{textoComprobante(venta, venta?.correo_comprobante)}</Text> : null}
+    {nota ? <Text style={[styles.muted, { textAlign: "center" }]}>{nota}</Text>
+      : pagada ? <Text style={[styles.muted, { textAlign: "center" }]}>{textoComprobante(venta, venta?.correo_comprobante)}</Text> : null}
   </View>;
 }
 

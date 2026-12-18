@@ -14,7 +14,7 @@ import { colors } from "../../../styles/colors";
 import { getScreenBottomPadding } from "../../../styles/layout";
 import { PagosCobroEditor, usePagosCobro } from "../components/PagosCobroEditor";
 import ResultadoCobro from "../components/ResultadoCobro";
-import { cobrarVentaNueva, cotizarBeneficio, obtenerContextoVenta } from "../services/recepcionVentasService";
+import { cobrarVentaNueva, cotizarBeneficio, guardarVentaPendiente, obtenerContextoVenta } from "../services/recepcionVentasService";
 import { dinero } from "../utils/dinero";
 
 const CONSUMIDOR_FINAL = { id: null, nombre: "Consumidor final", consumidorFinal: true };
@@ -204,11 +204,37 @@ export default function NuevaVentaPage() {
     setCarrito((actual) => actual.map((f) => (f.clave === clave ? { ...f, fecha_uso: fecha } : f)));
   };
 
-  const irACobrar = () => {
+  // Mismas comprobaciones que la web antes de guardar o cobrar.
+  const carritoListo = () => {
     setError("");
-    if (!carrito.length) return setAviso("Agrega al menos un ítem a la venta.");
-    if (cotizando || cotizacionVigente?.error) return setAviso(cotizacionVigente?.error || "Se está verificando la tarifa y el descuento. Intenta nuevamente.");
-    setPaso("pago");
+    if (!carrito.length) { setAviso("Agrega al menos un ítem a la venta."); return false; }
+    if (cotizando || cotizacionVigente?.error) { setAviso(cotizacionVigente?.error || "Se está verificando la tarifa y el descuento. Intenta nuevamente."); return false; }
+    return true;
+  };
+  const irACobrar = () => { if (carritoListo()) setPaso("pago"); };
+
+  const armarVenta = (metodosTexto = "") => {
+    const detalles = carrito.map(({ clave, bloqueado, dias_registrados, ...f }) => {
+      const precio = precioDe({ clave, ...f });
+      return { ...f, precio_unitario: precio, total_linea: redondear(f.cantidad * precio) };
+    });
+    const membresia = carrito.find((f) => f.tipo === "MEMBRESIA" && f.membresia_id);
+    const observaciones = `Venta a ${cliente?.nombre || "consumidor final"}: ${detalles.map((d) => `${d.cantidad} × ${d.descripcion} (${dinero(d.total_linea)})`).join("; ")}. Total ${dinero(total)}${descuento > 0 ? `, descuento ${dinero(descuento)}` : ""}${metodosTexto ? `. Pago: ${metodosTexto}` : ""}. Registrada desde la app.`;
+    return { clienteId: cliente.id, membresiaId: membresia?.membresia_id || null, detalles, descuento, observaciones };
+  };
+
+  // «Guardar pendiente» de la web: la venta queda como cuenta abierta para cobrarla después.
+  const guardarPendiente = async () => {
+    if (!carritoListo()) return;
+    setEnviando(true);
+    try {
+      const venta = await guardarVentaPendiente(armarVenta());
+      setResultado({ pendiente: true, venta });
+    } catch (e) {
+      setAviso(normalizeApiError(e, "No se pudo guardar la venta."));
+    } finally {
+      setEnviando(false);
+    }
   };
 
   const cobrar = async () => {
@@ -218,13 +244,7 @@ export default function NuevaVentaPage() {
     setEnviando(true);
     setError("");
     try {
-      const detalles = carrito.map(({ clave, bloqueado, dias_registrados, ...f }) => {
-        const precio = precioDe({ clave, ...f });
-        return { ...f, precio_unitario: precio, total_linea: redondear(f.cantidad * precio) };
-      });
-      const membresia = carrito.find((f) => f.tipo === "MEMBRESIA" && f.membresia_id);
-      const observaciones = `Venta a ${cliente?.nombre || "consumidor final"}: ${detalles.map((d) => `${d.cantidad} × ${d.descripcion} (${dinero(d.total_linea)})`).join("; ")}. Total ${dinero(total)}${descuento > 0 ? `, descuento ${dinero(descuento)}` : ""}${cobro.metodosTexto ? `. Pago: ${cobro.metodosTexto}` : ""}. Registrada desde la app.`;
-      const venta = await cobrarVentaNueva({ clienteId: cliente.id, membresiaId: membresia?.membresia_id || null, detalles, descuento, observaciones, pagos });
+      const venta = await cobrarVentaNueva({ ...armarVenta(cobro.metodosTexto), pagos });
       setResultado({ venta, pagos, metodosTexto: cobro.metodosTexto, saldoAnterior: total });
     } catch (e) {
       setError(normalizeApiError(e, "No se pudo registrar la venta."));
@@ -240,7 +260,12 @@ export default function NuevaVentaPage() {
     return <View style={styles.root}>
       <AppHeader showBack title="Venta registrada" />
       <ScrollView contentContainerStyle={contenido}>
-        <ResultadoCobro venta={resultado.venta} pagos={resultado.pagos} metodosTexto={resultado.metodosTexto} saldoAnterior={resultado.saldoAnterior} />
+        {resultado.pendiente ? <View style={[styles.card, { alignItems: "center" }]}>
+          <MaterialCommunityIcons name="clock-outline" size={36} color={colors.primaryStrong} />
+          <Text style={styles.titulo}>Venta guardada como pendiente</Text>
+          <Text style={styles.muted}>{resultado.venta?.numero} · {dinero(resultado.venta?.total)}</Text>
+          <Text style={[styles.muted, { textAlign: "center" }]}>Queda en Cuentas por cobrar para cobrarla cuando el cliente pague.</Text>
+        </View> : <ResultadoCobro venta={resultado.venta} pagos={resultado.pagos} metodosTexto={resultado.metodosTexto} saldoAnterior={resultado.saldoAnterior} />}
         <AppButton mode="contained" onPress={() => { setResultado(null); setCarrito([]); setCliente(null); setBusqueda(""); setPaso("cliente"); }}>Nueva venta</AppButton>
         <AppButton mode="outlined" onPress={() => router.back()}>Volver a Ventas</AppButton>
       </ScrollView>
@@ -316,7 +341,8 @@ export default function NuevaVentaPage() {
               {cotizando ? <Text style={styles.meta}>Verificando la tarifa y el descuento…</Text> : null}
               {cotizacionVigente?.error ? <Text style={styles.error}>{cotizacionVigente.error}</Text> : null}
             </View>
-            <AppButton mode="contained" onPress={irACobrar}>Cobrar {dinero(total)}</AppButton>
+            <AppButton mode="contained" onPress={irACobrar} disabled={enviando}>Cobrar {dinero(total)}</AppButton>
+            <AppButton mode="outlined" icon="content-save-outline" onPress={guardarPendiente} loading={enviando} disabled={enviando}>Guardar pendiente</AppButton>
           </> : null}
 
           {paso === "pago" ? <>

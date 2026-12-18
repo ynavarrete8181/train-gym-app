@@ -73,3 +73,24 @@ export function listarInstitucionesFinancieras() {
     .catch((error) => { institucionesCache = null; throw error; });
   return institucionesCache;
 }
+
+// Venta sin cobrar: queda como cuenta abierta (igual que «Guardar pendiente» en la web).
+export async function guardarVentaPendiente({ clienteId, membresiaId = null, detalles, descuento = 0, observaciones = null }) {
+  return datos(await apiClient.post("/base/ventas/pos", {
+    cliente_id: clienteId || null, membresia_id: membresiaId, descuento, impuesto: 0, observaciones, detalles,
+  }));
+}
+
+// Anula una cuenta abierta sin cobros; su historial se conserva.
+export async function anularCuenta(ventaId, motivo) {
+  return datos(await apiClient.post(`/base/ventas/pos/${ventaId}/anular`, { motivo }));
+}
+
+// Un solo pago para varias cuentas: las del tutor, o un cobro conjunto (conjunto: true).
+export async function cobrarGrupo({ responsablePersonaId, ventaIds, conjunto = false, observaciones = null, pagos }) {
+  return datos(await apiClient.post("/base/ventas/pos/cobrar-grupo", {
+    ...(conjunto ? { conjunto: true } : {}),
+    responsable_persona_id: responsablePersonaId, venta_ids: ventaIds, observaciones,
+    pagos: pagos.map(({ metodo_pago, monto, efectivo_recibido, referencia, institucion_financiera_id }) => ({ metodo_pago, monto, efectivo_recibido, referencia, institucion_financiera_id })),
+  }));
+}
