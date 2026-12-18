@@ -56,6 +56,9 @@ export default function VentasRecepcionPage() {
           detalle={turno ? "Ver el turno o cerrar caja" : "Abre tu caja para poder cobrar"}
           badge={turno ? <AppBadge tone="success">{dinero(turno.total_cobrado)}</AppBadge> : <AppBadge tone="warning">Cerrada</AppBadge>}
           onPress={() => router.push("/(tabs)/explore/ventas-caja")} /> : null}
+        {puedeCobrar ? <Opcion icon="cart-plus" titulo="Nueva venta"
+          detalle={turno ? "Productos o pase diario, a cliente o consumidor final" : "Abre tu caja para vender"}
+          onPress={() => router.push(turno ? "/(tabs)/explore/ventas-nueva" : "/(tabs)/explore/ventas-caja")} /> : null}
         {puedeCobrar ? <Opcion icon="file-document-outline" titulo="Cuentas por cobrar"
           detalle={cuentas ? `${cuentas.length} pendientes · ${dinero(saldoTotal)}` : "Buscar y cobrar pendientes"}
           badge={cuentas?.length ? <AppBadge tone="primary">{cuentas.length}</AppBadge> : null}

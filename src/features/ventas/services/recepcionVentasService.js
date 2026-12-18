@@ -45,3 +45,12 @@ export async function obtenerDetalleCuenta(ventaId) {
 export async function cobrarSaldoCuenta(ventaId, pago) {
   return datos(await apiClient.post(`/base/ventas/pos/${ventaId}/cobrar-saldo`, { pagos: [pago] }));
 }
+
+// Venta nueva: clientes, productos y planes de la sede del turno abierto.
+export async function obtenerContextoVenta() {
+  return datos(await apiClient.get("/base/ventas/pos/contexto")) || {};
+}
+
+export async function cobrarVentaNueva({ clienteId, detalles, pago }) {
+  return datos(await apiClient.post("/base/ventas/pos/cobrar", { cliente_id: clienteId || null, detalles, pagos: [pago] }));
+}
