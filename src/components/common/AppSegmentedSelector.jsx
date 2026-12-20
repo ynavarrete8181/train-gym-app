@@ -1,6 +1,6 @@
 import { ScrollView, StyleSheet, TouchableOpacity, View } from "react-native";
 import { Text } from "react-native-paper";
-import { colors } from "../../theme/colors";
+import { colors } from "../../styles/colors";
 
 export default function AppSegmentedSelector({
   options = [],

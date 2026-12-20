@@ -3,8 +3,8 @@ import { Modal, StyleSheet, Text, TouchableOpacity, View } from "react-native";
 import { MaterialCommunityIcons } from "@expo/vector-icons";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import WebSemanticButton from "./WebSemanticButton";
-import { colors } from "../../theme/colors";
-import { getBottomSafePadding, getScreenTopPadding } from "../../theme/layout";
+import { colors } from "../../styles/colors";
+import { getBottomSafePadding, getScreenTopPadding } from "../../styles/layout";
 
 export default function CustomAlert({ visible, title, message, type = "success", onClose }) {
   const insets = useSafeAreaInsets();

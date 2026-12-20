@@ -1,5 +1,5 @@
 import { ImageBackground, StyleSheet, View } from "react-native";
-import { colors } from "../../theme/colors";
+import { colors } from "../../styles/colors";
 
 const WATERMARK = require("../../../assets/images/revive-home-watermark.png");
 

@@ -2,8 +2,8 @@ import { Link } from "expo-router";
 import { View } from "react-native";
 import { Text } from "react-native-paper";
 import AppButton from "../components/common/AppButton";
-import { appStyles } from "../theme/theme";
-import { colors } from "../theme/colors";
+import { appStyles } from "../styles/theme";
+import { colors } from "../styles/colors";
 
 export default function NotFoundScreen() {
   return (

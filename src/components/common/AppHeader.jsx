@@ -3,8 +3,8 @@ import { Text } from "react-native-paper";
 import { MaterialCommunityIcons } from "@expo/vector-icons";
 import { useRouter } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { colors } from "../../theme/colors";
-import { getScreenTopPadding } from "../../theme/layout";
+import { colors } from "../../styles/colors";
+import { getScreenTopPadding } from "../../styles/layout";
 
 export default function AppHeader({
   icon = "view-dashboard-outline",

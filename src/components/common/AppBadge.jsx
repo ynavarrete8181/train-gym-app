@@ -1,5 +1,5 @@
 import { StyleSheet, Text } from "react-native";
-import { colors } from "../../theme/colors";
+import { colors } from "../../styles/colors";
 
 const toneMap = {
   primary: { color: colors.primaryStrong, bg: colors.primaryPale, border: "rgba(242, 177, 0, 0.45)" },

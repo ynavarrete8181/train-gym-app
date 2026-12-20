@@ -1,7 +1,7 @@
 import { View } from "react-native";
-import { colors } from "../../theme/colors";
-import { radius } from "../../theme/radius";
-import { shadows } from "../../theme/shadows";
+import { colors } from "../../styles/colors";
+import { radius } from "../../styles/radius";
+import { shadows } from "../../styles/shadows";
 
 export default function AppCard({ children, style, tone = "default" }) {
   const toneStyle = tone === "active"

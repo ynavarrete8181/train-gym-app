@@ -2,8 +2,8 @@ import { Modal, ScrollView, StyleSheet, TouchableOpacity, View } from "react-nat
 import { Text } from "react-native-paper";
 import { MaterialCommunityIcons } from "@expo/vector-icons";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { colors } from "../../theme/colors";
-import { getBottomSafePadding, getScreenTopPadding } from "../../theme/layout";
+import { colors } from "../../styles/colors";
+import { getBottomSafePadding, getScreenTopPadding } from "../../styles/layout";
 
 export default function AppModal({ visible, title, subtitle, icon = "information-outline", children, footer, onClose }) {
   const insets = useSafeAreaInsets();

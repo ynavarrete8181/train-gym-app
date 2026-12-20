@@ -1,13 +1,13 @@
 import { Redirect, Tabs } from "expo-router";
 import { MaterialCommunityIcons } from "@expo/vector-icons";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { useAuth } from "../../context/AuthContext";
+import { useAuth } from "../../contexts/AuthContext";
 import LoadingView from "../../components/common/LoadingView";
-import { colors } from "../../theme/colors";
-import { getTabBarHeight, TAB_BAR_MIN_BOTTOM } from "../../theme/layout";
+import { colors } from "../../styles/colors";
+import { getTabBarHeight, TAB_BAR_MIN_BOTTOM } from "../../styles/layout";
 
 export default function TabsLayout() {
-  const { booting, isAuthenticated } = useAuth();
+  const { booting, isAuthenticated, user } = useAuth();
   const insets = useSafeAreaInsets();
   const bottomInset = Math.max(insets.bottom, TAB_BAR_MIN_BOTTOM);
 
@@ -17,6 +17,10 @@ export default function TabsLayout() {
 
   if (!isAuthenticated) {
     return <Redirect href="/login" />;
+  }
+
+  if (user?.requiere_cambio_password) {
+    return <Redirect href="/cambiar-password-temporal" />;
   }
 
   return (

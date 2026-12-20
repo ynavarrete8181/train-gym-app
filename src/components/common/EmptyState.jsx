@@ -1,7 +1,7 @@
 import { View } from "react-native";
 import { Text } from "react-native-paper";
 import { MaterialCommunityIcons } from "@expo/vector-icons";
-import { colors } from "../../theme/colors";
+import { colors } from "../../styles/colors";
 
 export default function EmptyState({ title, subtitle, icon = "folder-open-outline" }) {
   return (
