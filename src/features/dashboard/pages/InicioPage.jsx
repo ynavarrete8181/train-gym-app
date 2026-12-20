@@ -1,4 +1,4 @@
-import { useRef, useState } from "react";
+import { useCallback, useRef, useState } from "react";
 import { ActivityIndicator, RefreshControl, ScrollView, StyleSheet, View } from "react-native";
 import { Text } from "react-native-paper";
 import { useRouter } from "expo-router";
@@ -25,8 +25,14 @@ export default function HomePage() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const scrollRef = useRef(null);
-  const { user } = useAuth();
-  const { data, loading, reload, productos, comunicados } = useDashboard();
+  const { user, refreshUser } = useAuth();
+  const { data, loading, reload: recargarDashboard, productos, comunicados } = useDashboard();
+  // Al recargar Inicio también se piden de nuevo los permisos: si en la web le asignan
+  // una función al usuario (p. ej. Resumen del día), el acceso aparece sin cerrar sesión.
+  const reload = useCallback(() => {
+    recargarDashboard();
+    refreshUser().catch(() => {});
+  }, [recargarDashboard, refreshUser]);
   const [helpVisible, setHelpVisible] = useState(false);
   const { membresia, plan, usuario, proxima_reserva } = data || {};
 
