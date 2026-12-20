@@ -8,6 +8,7 @@ import { colors } from "../../../styles/colors";
 // igual que el menú de la web; un cliente no ve esta sección.
 const accesos = [
   { title: "Ventas", icon: "cash-register", route: "/(tabs)/explore/ventas", permisos: ["VENTAS-VENTAS", "VENTAS-TURNOS-CAJA", "VENTAS-COMPROBANTES"] },
+  { title: "Resumen del día", icon: "chart-box-outline", route: "/(tabs)/explore/resumen-dia", permisos: ["DASHBOARD-EJECUTIVO"] },
 ];
 
 export default function GestionShortcuts({ user, onNavigate }) {
