@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, View } from "react-native";
 import { Text, TextInput } from "react-native-paper";
 import { MaterialCommunityIcons } from "@expo/vector-icons";
-import { useRouter } from "expo-router";
+import { useLocalSearchParams, useRouter } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import AppHeader from "../../../components/common/AppHeader";
 import AppButton from "../../../components/common/AppButton";
@@ -14,7 +14,7 @@ import { colors } from "../../../styles/colors";
 import { getScreenBottomPadding } from "../../../styles/layout";
 import { PagosCobroEditor, usePagosCobro } from "../components/PagosCobroEditor";
 import ResultadoCobro from "../components/ResultadoCobro";
-import { cobrarVentaNueva, cotizarBeneficio, guardarVentaPendiente, obtenerContextoVenta } from "../services/recepcionVentasService";
+import { actualizarCuenta, cobrarCuenta, cobrarVentaNueva, cotizarBeneficio, guardarVentaPendiente, obtenerContextoVenta, obtenerDetalleCuenta } from "../services/recepcionVentasService";
 import { dinero } from "../utils/dinero";
 
 const CONSUMIDOR_FINAL = { id: null, nombre: "Consumidor final", consumidorFinal: true };
@@ -38,10 +38,17 @@ const esPaseLibre = (m) => m.tipo_producto === "PASE_DIARIO" && !m.requiere_entr
  * - Cliente: sus membresías y pases asignados (con su tarifa y descuento), y productos.
  * - Pase diario: día de uso de hoy a 30 días atrás, sin repetir días ya registrados.
  * El servidor vuelve a validar todo (turno, sede, stock, beneficios, pagos).
+ *
+ * Con ?cuenta=<id> es «Abrir cuenta» de la web: carga la cuenta abierta con sus líneas
+ * (la de la membresía queda fija), permite agregar productos o días a su pase, y se
+ * guarda pendiente (PUT pos/{id}) o se cobra todo (POST pos/{id}/cobrar) descontando lo pagado.
  */
 export default function NuevaVentaPage() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
+  const { cuenta: cuentaId } = useLocalSearchParams();
+  const [ventaInicial, setVentaInicial] = useState(null);
+  const [categoria, setCategoria] = useState("TODAS");
   const [contexto, setContexto] = useState(null);
   const [cargando, setCargando] = useState(true);
   const [error, setError] = useState("");
@@ -58,16 +65,45 @@ export default function NuevaVentaPage() {
 
   useEffect(() => {
     let vigente = true;
-    obtenerContextoVenta()
-      .then((datos) => { if (vigente) setContexto(datos); })
+    Promise.all([obtenerContextoVenta(), cuentaId ? obtenerDetalleCuenta(cuentaId) : Promise.resolve(null)])
+      .then(([datos, venta]) => {
+        if (!vigente) return;
+        setContexto(datos);
+        if (!venta) return;
+        // Como la web: el cliente de la cuenta queda fijo y sus líneas pasan al carrito;
+        // la de la membresía (contractual) no se puede quitar ni cambiar.
+        setVentaInicial(venta);
+        setCliente((datos.clientes || []).find((c) => Number(c.id) === Number(venta.cliente_id))
+          || (venta.cliente_id ? { id: venta.cliente_id, nombre: venta.cliente_nombre || "Cliente", codigo: venta.codigo_deportista || "" } : CONSUMIDOR_FINAL));
+        setCarrito((venta.detalles || []).map((fila, indice) => {
+          const contractual = Boolean(venta.membresia_id) && (String(fila.tipo_item || "").toUpperCase() === "MEMBRESIA" || (!fila.tipo_item && indice === 0));
+          return {
+            clave: `CUENTA-${fila.id || indice}`, tipo: String(fila.tipo_item || (contractual ? "MEMBRESIA" : "OTRO")).toUpperCase(),
+            referencia_id: fila.referencia_id || (contractual ? venta.membresia_plan_id : null), membresia_id: contractual ? venta.membresia_id : null,
+            producto_id: fila.producto_id || null, descripcion: fila.descripcion, cantidad: Number(fila.cantidad || 1),
+            precio_unitario: Number(fila.precio_unitario || 0), bloqueado: contractual, deCuenta: true,
+          };
+        }));
+        const pase = (datos.membresias || []).find((m) => Number(m.id) === Number(venta.membresia_id) && esPaseLibre(m));
+        setPestana(pase ? "MEMBRESIA" : "PRODUCTO");
+        setPaso("carrito");
+      })
       .catch((e) => { if (vigente) setError(normalizeApiError(e, "No se pudo preparar la venta.")); })
       .finally(() => { if (vigente) setCargando(false); });
     return () => { vigente = false; };
-  }, []);
+  }, [cuentaId]);
 
   const esCF = Boolean(cliente?.consumidorFinal);
-  const asignadas = useMemo(() => (cliente?.id
-    ? (contexto?.membresias || []).filter((m) => Number(m.cliente_id) === Number(cliente.id)) : []), [contexto, cliente]);
+  const esCuenta = Boolean(ventaInicial);
+  // Cuenta abierta de un pase diario: su pase, para agregarle más días (como la web).
+  const paseCuenta = useMemo(() => (ventaInicial?.membresia_id
+    ? (contexto?.membresias || []).find((m) => Number(m.id) === Number(ventaInicial.membresia_id) && esPaseLibre(m)) || null : null), [contexto, ventaInicial]);
+  const asignadas = useMemo(() => {
+    if (esCuenta) return paseCuenta ? [{ ...paseCuenta, cobro_disponible: true }] : [];
+    return cliente?.id ? (contexto?.membresias || []).filter((m) => Number(m.cliente_id) === Number(cliente.id)) : [];
+  }, [contexto, cliente, esCuenta, paseCuenta]);
+  const tabs = esCuenta ? (paseCuenta ? TABS : TABS.filter((t) => t.value === "PRODUCTO")) : TABS;
+  const categorias = useMemo(() => ["TODAS", ...Array.from(new Set((contexto?.productos || []).map((p) => p.categoria).filter(Boolean))).sort((a, b) => a.localeCompare(b, "es"))], [contexto]);
 
   // Como la web: al elegir al cliente se cotizan sus membresías y pases asignados (precio y descuento).
   const claveCatalogo = cliente?.id ? `${cliente.id}|${asignadas.filter((m) => m.cobro_disponible !== false).map((m) => `${m.id}:${m.plan_id}`).join(",")}` : "";
@@ -97,7 +133,7 @@ export default function NuevaVentaPage() {
   const catalogo = useMemo(() => {
     const q = normalizar(busqueda);
     let items = [];
-    if (pestana === "PRODUCTO") items = contexto?.productos || [];
+    if (pestana === "PRODUCTO") items = (contexto?.productos || []).filter((p) => categoria === "TODAS" || p.categoria === categoria);
     else if (esCF) items = (contexto?.planes || []).filter((p) => p.permite_consumidor_final && p.tipo_producto === "PASE_DIARIO");
     else items = asignadas.map((m) => ({
       ...m,
@@ -108,11 +144,14 @@ export default function NuevaVentaPage() {
       error_cotizacion: cotizacionesCliente[m.id]?.error,
     }));
     return q ? items.filter((p) => [p.nombre, p.codigo, p.categoria, p.descripcion].some((v) => normalizar(v).includes(q))) : items;
-  }, [contexto, pestana, busqueda, esCF, asignadas, cotizacionesCliente]);
+  }, [contexto, pestana, busqueda, esCF, asignadas, cotizacionesCliente, categoria]);
 
   // Cotización del carrito (como la web): cada pase de un cliente por su día de uso,
   // y la membresía con su contrato. De ahí salen el precio y el descuento que se envían.
-  const lineasACotizar = carrito.filter((f) => (f.tipo === "PASE_DIARIO" && !esCF) || (f.tipo === "MEMBRESIA" && f.membresia_id));
+  // En una cuenta abierta solo se cotizan los días de pase nuevos; su descuento se suma al que ya tenía la cuenta.
+  const lineasACotizar = carrito.filter((f) => (esCuenta
+    ? f.tipo === "PASE_DIARIO" && f.fecha_uso && !esCF
+    : (f.tipo === "PASE_DIARIO" && !esCF) || (f.tipo === "MEMBRESIA" && f.membresia_id)));
   const claveCarrito = cliente?.id && lineasACotizar.length
     ? `${cliente.id}|${lineasACotizar.map((f) => [f.clave, f.referencia_id, f.tipo === "MEMBRESIA" ? f.membresia_id : "", f.tipo === "PASE_DIARIO" ? f.fecha_uso : ""].join(":")).join(",")}` : "";
   useEffect(() => {
@@ -132,9 +171,12 @@ export default function NuevaVentaPage() {
   const precioDe = (f) => Number(cotizacionVigente?.lineas?.[f.clave]?.precio_base ?? f.precio_unitario);
   const descuentoDe = (f) => Number(cotizacionVigente?.lineas?.[f.clave]?.importe_descuento || 0);
   const subtotal = carrito.reduce((suma, f) => suma + f.cantidad * precioDe(f), 0);
-  const descuento = redondear(carrito.reduce((suma, f) => suma + descuentoDe(f), 0));
-  const total = Math.max(0, redondear(subtotal - descuento));
-  const cobro = usePagosCobro(total);
+  const descuento = redondear((esCuenta ? Number(ventaInicial.descuento || 0) : 0) + carrito.reduce((suma, f) => suma + descuentoDe(f), 0));
+  const impuesto = esCuenta ? Number(ventaInicial.impuesto || 0) : 0;
+  const total = Math.max(0, redondear(subtotal - descuento + impuesto));
+  const pagadoPrevio = esCuenta ? Math.max(0, Number(ventaInicial.total || 0) - Number(ventaInicial.saldo_pendiente ?? ventaInicial.total ?? 0)) : 0;
+  const saldoCobro = Math.max(0, redondear(total - pagadoPrevio));
+  const cobro = usePagosCobro(saldoCobro);
 
   const agregar = (item) => {
     setAviso("");
@@ -152,7 +194,15 @@ export default function NuevaVentaPage() {
       if (carrito.some((f) => f.tipo === "MEMBRESIA" && Number(f.membresia_id) !== Number(item.id))) return setAviso("Cobra los pases diarios en una venta distinta a la de una membresía.");
       if (carrito.some((f) => f.tipo === "PASE_DIARIO" && Number(f.referencia_id) !== Number(item.plan_id))) return setAviso("En una venta, los pases diarios deben ser del mismo tipo.");
       if (!(Number(item.precio) > 0)) return setAviso("Este pase aún no tiene un precio configurado para la sede.");
-      const usadas = new Set([...carrito.filter((f) => f.tipo === "PASE_DIARIO").map((f) => f.fecha_uso), ...(item.dias_registrados || []).map((d) => String(d).slice(0, 10))]);
+      // Días ocupados: los nuevos del carrito, los ya cargados en la cuenta («· uso dd/mm/aaaa») y los registrados del cliente.
+      const usadas = new Set([
+        ...carrito.flatMap((f) => {
+          if (f.tipo === "PASE_DIARIO" && f.fecha_uso) return [f.fecha_uso];
+          const m = String(f.descripcion || "").match(/uso (\d{2})\/(\d{2})\/(\d{4})/);
+          return m ? [`${m[3]}-${m[2]}-${m[1]}`] : [];
+        }),
+        ...(item.dias_registrados || []).map((d) => String(d).slice(0, 10)),
+      ]);
       let fecha = hoyEcuador();
       for (let i = 0; i < DIAS_ATRAS_PASE && usadas.has(fecha); i += 1) fecha = sumarDias(fecha, -1);
       if (usadas.has(fecha)) return setAviso(`Ya agregaste pases para los últimos ${DIAS_ATRAS_PASE + 1} días.`);
@@ -188,6 +238,7 @@ export default function NuevaVentaPage() {
     setAviso("");
     setCarrito((actual) => actual.flatMap((f) => {
       if (f.clave !== clave) return [f];
+      if (f.bloqueado && f.tipo !== "PASE_DIARIO") return [f];
       if (delta < 0 && (f.bloqueado || f.cantidad <= 1)) return [];
       if (f.bloqueado) return [f];
       return [{ ...f, cantidad: f.cantidad + delta }];
@@ -214,13 +265,13 @@ export default function NuevaVentaPage() {
   const irACobrar = () => { if (carritoListo()) setPaso("pago"); };
 
   const armarVenta = (metodosTexto = "") => {
-    const detalles = carrito.map(({ clave, bloqueado, dias_registrados, ...f }) => {
+    const detalles = carrito.map(({ clave, bloqueado, dias_registrados, deCuenta, ...f }) => {
       const precio = precioDe({ clave, ...f });
       return { ...f, precio_unitario: precio, total_linea: redondear(f.cantidad * precio) };
     });
     const membresia = carrito.find((f) => f.tipo === "MEMBRESIA" && f.membresia_id);
-    const observaciones = `Venta a ${cliente?.nombre || "consumidor final"}: ${detalles.map((d) => `${d.cantidad} × ${d.descripcion} (${dinero(d.total_linea)})`).join("; ")}. Total ${dinero(total)}${descuento > 0 ? `, descuento ${dinero(descuento)}` : ""}${metodosTexto ? `. Pago: ${metodosTexto}` : ""}. Registrada desde la app.`;
-    return { clienteId: cliente.id, membresiaId: membresia?.membresia_id || null, detalles, descuento, observaciones };
+    const observaciones = `${esCuenta ? `Cobro de la cuenta ${ventaInicial.numero || ""}` : "Venta"} a ${cliente?.nombre || "consumidor final"}: ${detalles.map((d) => `${d.cantidad} × ${d.descripcion} (${dinero(d.total_linea)})`).join("; ")}. Total ${dinero(total)}${descuento > 0 ? `, descuento ${dinero(descuento)}` : ""}${metodosTexto ? `. Pago: ${metodosTexto}` : ""}. Registrada desde la app.`;
+    return { clienteId: cliente?.id || null, membresiaId: membresia?.membresia_id || null, detalles, descuento, impuesto, observaciones };
   };
 
   // «Guardar pendiente» de la web: la venta queda como cuenta abierta para cobrarla después.
@@ -228,7 +279,7 @@ export default function NuevaVentaPage() {
     if (!carritoListo()) return;
     setEnviando(true);
     try {
-      const venta = await guardarVentaPendiente(armarVenta());
+      const venta = esCuenta ? await actualizarCuenta(ventaInicial.id, armarVenta()) : await guardarVentaPendiente(armarVenta());
       setResultado({ pendiente: true, venta });
     } catch (e) {
       setAviso(normalizeApiError(e, "No se pudo guardar la venta."));
@@ -244,8 +295,9 @@ export default function NuevaVentaPage() {
     setEnviando(true);
     setError("");
     try {
-      const venta = await cobrarVentaNueva({ ...armarVenta(cobro.metodosTexto), pagos });
-      setResultado({ venta, pagos, metodosTexto: cobro.metodosTexto, saldoAnterior: total });
+      const datosVenta = { ...armarVenta(cobro.metodosTexto), pagos };
+      const venta = esCuenta ? await cobrarCuenta(ventaInicial.id, datosVenta) : await cobrarVentaNueva(datosVenta);
+      setResultado({ venta, pagos, metodosTexto: cobro.metodosTexto, saldoAnterior: saldoCobro });
     } catch (e) {
       setError(normalizeApiError(e, "No se pudo registrar la venta."));
     } finally {
@@ -262,12 +314,14 @@ export default function NuevaVentaPage() {
       <ScrollView contentContainerStyle={contenido}>
         {resultado.pendiente ? <View style={[styles.card, { alignItems: "center" }]}>
           <MaterialCommunityIcons name="clock-outline" size={36} color={colors.primaryStrong} />
-          <Text style={styles.titulo}>Venta guardada como pendiente</Text>
+          <Text style={styles.titulo}>{esCuenta ? "Cuenta guardada como pendiente" : "Venta guardada como pendiente"}</Text>
           <Text style={styles.muted}>{resultado.venta?.numero} · {dinero(resultado.venta?.total)}</Text>
           <Text style={[styles.muted, { textAlign: "center" }]}>Queda en Cuentas por cobrar para cobrarla cuando el cliente pague.</Text>
         </View> : <ResultadoCobro venta={resultado.venta} pagos={resultado.pagos} metodosTexto={resultado.metodosTexto} saldoAnterior={resultado.saldoAnterior} />}
-        <AppButton mode="contained" onPress={() => { setResultado(null); setCarrito([]); setCliente(null); setBusqueda(""); setPaso("cliente"); }}>Nueva venta</AppButton>
-        <AppButton mode="outlined" onPress={() => router.back()}>Volver a Ventas</AppButton>
+        {esCuenta ? <AppButton mode="contained" onPress={() => router.back()}>Volver a las cuentas</AppButton> : <>
+          <AppButton mode="contained" onPress={() => { setResultado(null); setCarrito([]); setCliente(null); setBusqueda(""); setPaso("cliente"); }}>Nueva venta</AppButton>
+          <AppButton mode="outlined" onPress={() => router.back()}>Volver a Ventas</AppButton>
+        </>}
       </ScrollView>
     </View>;
   }
@@ -282,7 +336,7 @@ export default function NuevaVentaPage() {
     </View>;
   }
 
-  const volver = paso === "cliente" ? undefined : () => {
+  const volver = paso === "cliente" || (esCuenta && paso === "carrito") ? undefined : () => {
     setAviso(""); setError(""); setBusqueda("");
     if (paso === "pago") return setPaso("carrito");
     setCarrito([]); setPaso("cliente");
@@ -291,7 +345,7 @@ export default function NuevaVentaPage() {
 
   return (
     <View style={styles.root}>
-      <AppHeader showBack title={paso === "pago" ? "Cobrar venta" : "Nueva venta"} subtitle={subtitulo} onBack={volver} />
+      <AppHeader showBack title={esCuenta ? `Cuenta ${ventaInicial.numero || ""}` : paso === "pago" ? "Cobrar venta" : "Nueva venta"} subtitle={subtitulo} onBack={volver} />
       <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === "ios" ? "padding" : undefined}>
         <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={contenido}>
           {paso === "cliente" ? <>
@@ -304,8 +358,12 @@ export default function NuevaVentaPage() {
           </> : null}
 
           {paso === "carrito" ? <>
-            <AppSegmentedSelector options={TABS} value={pestana} onChange={(v) => { setPestana(v); setBusqueda(""); setAviso(""); }} compact />
+            {esCuenta ? <Text style={styles.muted}>Agrega consumos a la cuenta del cliente y cobra todo en una sola operación.</Text> : null}
+            {ventaInicial?.membresia_estado === "CANCELADA" && ventaInicial?.membresia_tipo_producto === "PASE_DIARIO"
+              ? <Text style={styles.aviso}>Pase cancelado: este cobro salda la deuda, pero no habilita el acceso ni admite más consumos.</Text> : null}
+            <AppSegmentedSelector options={tabs} value={pestana} onChange={(v) => { setPestana(v); setBusqueda(""); setAviso(""); }} compact />
             <AppInput label={pestana === "PRODUCTO" ? "Buscar producto" : "Buscar membresía o pase"} value={busqueda} onChangeText={setBusqueda} autoCorrect={false} autoCapitalize="none" left={<TextInput.Icon icon="magnify" />} />
+            {pestana === "PRODUCTO" && categorias.length > 2 ? <AppSegmentedSelector options={categorias.map((c) => ({ value: c, label: c === "TODAS" ? "Todas" : c }))} value={categoria} onChange={setCategoria} compact /> : null}
             {catalogo.length ? <View style={styles.grid}>
               {catalogo.map((item) => <ItemCatalogo key={`${pestana}-${item.id}`} item={item} tipo={pestana} esCF={esCF} onPress={() => agregar(item)} />)}
             </View> : <Text style={styles.muted}>{pestana === "PRODUCTO" ? "No hay productos disponibles."
@@ -319,7 +377,7 @@ export default function NuevaVentaPage() {
                 <View style={{ flex: 1 }}>
                   <Text style={styles.lineaNombre}>{f.descripcion}</Text>
                   <Text style={styles.meta}>{dinero(precioDe(f))} c/u{descuentoDe(f) > 0 ? ` · desc. ${dinero(descuentoDe(f))}` : ""}</Text>
-                  {f.tipo === "PASE_DIARIO" ? <View style={styles.fechaRow}>
+                  {f.tipo === "PASE_DIARIO" && f.fecha_uso ? <View style={styles.fechaRow}>
                     <Text style={styles.meta}>Día de uso</Text>
                     <Pressable onPress={() => cambiarFecha(f.clave, -1)} style={styles.btnFecha} accessibilityLabel="Día anterior"><MaterialCommunityIcons name="chevron-left" size={18} color={colors.text} /></Pressable>
                     <Text style={styles.fecha}>{fechaCorta(f.fecha_uso)}</Text>
@@ -327,9 +385,10 @@ export default function NuevaVentaPage() {
                     <Text style={[styles.meta, { color: f.fecha_uso === hoyEcuador() ? colors.success : colors.warning }]}>{f.fecha_uso === hoyEcuador() ? "Da acceso hoy" : "Día anterior: no da acceso"}</Text>
                   </View> : null}
                 </View>
-                <Pressable onPress={() => cambiarCantidad(f.clave, -1)} style={styles.btnCant} accessibilityLabel={f.bloqueado ? "Quitar" : "Quitar uno"}>
-                  <MaterialCommunityIcons name={f.bloqueado ? "trash-can-outline" : "minus"} size={18} color={f.bloqueado ? colors.danger : colors.text} />
-                </Pressable>
+                {f.bloqueado && f.tipo !== "PASE_DIARIO" ? <MaterialCommunityIcons name="lock-outline" size={18} color={colors.textMuted} accessibilityLabel="Cargo original" />
+                  : <Pressable onPress={() => cambiarCantidad(f.clave, -1)} style={styles.btnCant} accessibilityLabel={f.bloqueado ? "Quitar" : "Quitar uno"}>
+                    <MaterialCommunityIcons name={f.bloqueado ? "trash-can-outline" : "minus"} size={18} color={f.bloqueado ? colors.danger : colors.text} />
+                  </Pressable>}
                 {!f.bloqueado ? <>
                   <Text style={styles.cantidad}>{f.cantidad}</Text>
                   <Pressable onPress={() => cambiarCantidad(f.clave, 1)} style={styles.btnCant} accessibilityLabel="Agregar uno"><MaterialCommunityIcons name="plus" size={18} color={colors.text} /></Pressable>
@@ -338,11 +397,12 @@ export default function NuevaVentaPage() {
               <View style={styles.separador} />
               {descuento > 0 ? <View style={styles.row}><Text style={[styles.muted, { flex: 1 }]}>Descuento</Text><Text style={styles.valor}>−{dinero(descuento)}</Text></View> : null}
               <View style={styles.row}><Text style={styles.fuerte}>Total</Text><Text style={styles.total}>{dinero(total)}</Text></View>
+              {pagadoPrevio > 0 ? <View style={styles.row}><Text style={[styles.muted, { flex: 1 }]}>Ya pagado · saldo a cobrar</Text><Text style={styles.valor}>{dinero(pagadoPrevio)} · {dinero(saldoCobro)}</Text></View> : null}
               {cotizando ? <Text style={styles.meta}>Verificando la tarifa y el descuento…</Text> : null}
               {cotizacionVigente?.error ? <Text style={styles.error}>{cotizacionVigente.error}</Text> : null}
             </View>
-            <AppButton mode="contained" onPress={irACobrar} disabled={enviando}>Cobrar {dinero(total)}</AppButton>
-            <AppButton mode="outlined" icon="content-save-outline" onPress={guardarPendiente} loading={enviando} disabled={enviando}>Guardar pendiente</AppButton>
+            <AppButton mode="contained" onPress={irACobrar} disabled={enviando}>Cobrar {dinero(saldoCobro)}</AppButton>
+            <AppButton mode="outlined" icon="content-save-outline" onPress={guardarPendiente} loading={enviando} disabled={enviando}>{esCuenta ? "Guardar cuenta" : "Guardar pendiente"}</AppButton>
           </> : null}
 
           {paso === "pago" ? <>
@@ -354,8 +414,9 @@ export default function NuevaVentaPage() {
               <View style={styles.separador} />
               {descuento > 0 ? <View style={styles.row}><Text style={[styles.muted, { flex: 1 }]}>Descuento</Text><Text style={styles.valor}>−{dinero(descuento)}</Text></View> : null}
               <View style={styles.row}><Text style={styles.fuerte}>Total</Text><Text style={styles.total}>{dinero(total)}</Text></View>
+              {pagadoPrevio > 0 ? <View style={styles.row}><Text style={[styles.muted, { flex: 1 }]}>Ya pagado · saldo a cobrar</Text><Text style={styles.valor}>{dinero(pagadoPrevio)} · {dinero(saldoCobro)}</Text></View> : null}
             </View>
-            <PagosCobroEditor cobro={cobro} saldoCobro={total} />
+            <PagosCobroEditor cobro={cobro} saldoCobro={saldoCobro} />
             {error ? <Text style={styles.error}>{error}</Text> : null}
             <AppButton mode="contained" onPress={cobrar} loading={enviando} disabled={enviando}>Cobrar {dinero(cobro.totalPagos)}</AppButton>
           </> : null}

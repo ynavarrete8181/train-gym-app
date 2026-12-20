@@ -20,6 +20,7 @@ export default function VentasRecepcionPage() {
   const { user } = useAuth();
   const puedeCaja = tienePermiso(user, PERMISOS_VENTAS.caja);
   const puedeCobrar = tienePermiso(user, PERMISOS_VENTAS.ventas);
+  const puedeComprobantes = tienePermiso(user, PERMISOS_VENTAS.comprobantes);
   const [turno, setTurno] = useState(null);
   const [cuentas, setCuentas] = useState(null);
   const [cargando, setCargando] = useState(true);
@@ -63,7 +64,10 @@ export default function VentasRecepcionPage() {
           detalle={cuentas ? `${cuentas.length} pendientes · ${dinero(saldoTotal)}` : "Buscar y cobrar pendientes"}
           badge={cuentas?.length ? <AppBadge tone="primary">{cuentas.length}</AppBadge> : null}
           onPress={() => router.push("/(tabs)/explore/ventas-cuentas")} /> : null}
-        {!puedeCaja && !puedeCobrar ? <Text style={styles.error}>Tu rol no tiene funciones de Ventas.</Text> : null}
+        {puedeComprobantes ? <Opcion icon="receipt" titulo="Comprobantes"
+          detalle="Ver PDF, reenviar por correo o WhatsApp, anular venta cobrada"
+          onPress={() => router.push("/(tabs)/explore/ventas-comprobantes")} /> : null}
+        {!puedeCaja && !puedeCobrar && !puedeComprobantes ? <Text style={styles.error}>Tu rol no tiene funciones de Ventas.</Text> : null}
       </ScrollView>
     </View>
   );

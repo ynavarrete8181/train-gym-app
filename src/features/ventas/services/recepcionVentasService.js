@@ -7,6 +7,7 @@ const datos = (response) => response?.data?.datos ?? null;
 export const PERMISOS_VENTAS = {
   caja: "VENTAS-TURNOS-CAJA",
   ventas: "VENTAS-VENTAS",
+  comprobantes: "VENTAS-COMPROBANTES",
 };
 
 export async function obtenerMiCaja() {
@@ -42,8 +43,15 @@ export async function obtenerDetalleCuenta(ventaId) {
   return datos(await apiClient.get(`/base/ventas/ventas/${ventaId}/detalle`));
 }
 
-export async function cobrarSaldoCuenta(ventaId, pagos) {
-  return datos(await apiClient.post(`/base/ventas/pos/${ventaId}/cobrar-saldo`, { pagos }));
+// «Abrir cuenta» de la web: guardar la cuenta con lo agregado, o cobrarla completa.
+const payloadVenta = ({ clienteId, membresiaId = null, detalles, descuento = 0, impuesto = 0, observaciones = null }) => ({
+  cliente_id: clienteId || null, membresia_id: membresiaId, descuento, impuesto, observaciones, detalles,
+});
+export async function actualizarCuenta(ventaId, venta) {
+  return datos(await apiClient.put(`/base/ventas/pos/${ventaId}`, payloadVenta(venta)));
+}
+export async function cobrarCuenta(ventaId, { pagos, ...venta }) {
+  return datos(await apiClient.post(`/base/ventas/pos/${ventaId}/cobrar`, { ...payloadVenta(venta), pagos }));
 }
 
 // Venta nueva: clientes, productos y planes de la sede del turno abierto.
@@ -51,10 +59,8 @@ export async function obtenerContextoVenta() {
   return datos(await apiClient.get("/base/ventas/pos/contexto")) || {};
 }
 
-export async function cobrarVentaNueva({ clienteId, membresiaId = null, detalles, descuento = 0, observaciones = null, pagos }) {
-  return datos(await apiClient.post("/base/ventas/pos/cobrar", {
-    cliente_id: clienteId || null, membresia_id: membresiaId, detalles, descuento, observaciones, pagos,
-  }));
+export async function cobrarVentaNueva({ pagos, ...venta }) {
+  return datos(await apiClient.post("/base/ventas/pos/cobrar", { ...payloadVenta(venta), pagos }));
 }
 
 // Tarifa y beneficio del cliente para un plan (membresía asignada o pase por día de uso), igual que la web.
@@ -75,10 +81,8 @@ export function listarInstitucionesFinancieras() {
 }
 
 // Venta sin cobrar: queda como cuenta abierta (igual que «Guardar pendiente» en la web).
-export async function guardarVentaPendiente({ clienteId, membresiaId = null, detalles, descuento = 0, observaciones = null }) {
-  return datos(await apiClient.post("/base/ventas/pos", {
-    cliente_id: clienteId || null, membresia_id: membresiaId, descuento, impuesto: 0, observaciones, detalles,
-  }));
+export async function guardarVentaPendiente(venta) {
+  return datos(await apiClient.post("/base/ventas/pos", payloadVenta(venta)));
 }
 
 // Anula una cuenta abierta sin cobros; su historial se conserva.

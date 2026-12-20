@@ -7,7 +7,7 @@ import { colors } from "../../../styles/colors";
 // Accesos del personal. Cada uno aparece solo si el rol tiene esa función,
 // igual que el menú de la web; un cliente no ve esta sección.
 const accesos = [
-  { title: "Ventas", icon: "cash-register", route: "/(tabs)/explore/ventas", permisos: ["VENTAS-VENTAS", "VENTAS-TURNOS-CAJA"] },
+  { title: "Ventas", icon: "cash-register", route: "/(tabs)/explore/ventas", permisos: ["VENTAS-VENTAS", "VENTAS-TURNOS-CAJA", "VENTAS-COMPROBANTES"] },
 ];
 
 export default function GestionShortcuts({ user, onNavigate }) {

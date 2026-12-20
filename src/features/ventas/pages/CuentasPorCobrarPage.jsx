@@ -68,7 +68,8 @@ export default function CuentasPorCobrarPage() {
     setError("Abre tu turno de caja para cobrar.");
     return true;
   };
-  const cobrarCuenta = (cuenta) => { if (!requiereTurno()) router.push({ pathname: "/(tabs)/explore/ventas-cobrar", params: { id: String(cuenta.id) } }); };
+  // «Abrir cuenta» de la web: agregar consumos y guardarla o cobrarla.
+  const abrirCuenta = (cuenta) => { if (!requiereTurno()) router.push({ pathname: "/(tabs)/explore/ventas-nueva", params: { cuenta: String(cuenta.id) } }); };
   const cobrarTutor = (grupo) => { if (!requiereTurno()) router.push({ pathname: "/(tabs)/explore/ventas-tutor", params: { responsable: String(grupo.responsable_persona_id) } }); };
   const cobroConjunto = () => { if (!requiereTurno()) router.push("/(tabs)/explore/ventas-conjunto"); };
 
@@ -115,7 +116,7 @@ export default function CuentasPorCobrarPage() {
         ListEmptyComponent={!cargando ? <EmptyState title={busqueda ? "Sin resultados" : "No hay cuentas pendientes"} subtitle={busqueda ? "Prueba con otro nombre o número." : "Todo está cobrado."} icon="check-circle-outline" /> : null}
         renderItem={({ item }) => (item.tipo === "grupo"
           ? <TarjetaGrupo grupo={item} onCobrar={() => cobrarTutor(item)} />
-          : <TarjetaCuenta venta={item.venta} onCobrar={() => cobrarCuenta(item.venta)} onAnular={() => pedirAnular(item.venta)} />)}
+          : <TarjetaCuenta venta={item.venta} onAbrir={() => abrirCuenta(item.venta)} onAnular={() => pedirAnular(item.venta)} />)}
       />
       <AppModal visible={Boolean(ventaAnular)} title="Anular venta" icon="cancel"
         subtitle={`${ventaAnular?.numero || ""} · ${ventaAnular?.cliente_nombre || "Consumidor final"}`}
@@ -132,7 +133,7 @@ export default function CuentasPorCobrarPage() {
   );
 }
 
-function TarjetaCuenta({ venta, onCobrar, onAnular }) {
+function TarjetaCuenta({ venta, onAbrir, onAnular }) {
   const parcial = String(venta.estado || "").toUpperCase() === "PARCIAL";
   const descuento = Number(venta.descuento || 0);
   return <View style={styles.tarjeta}>
@@ -154,7 +155,7 @@ function TarjetaCuenta({ venta, onCobrar, onAnular }) {
       <Text style={[styles.chip, parcial && styles.chipParcial]}>{parcial ? "Pago parcial" : "Pendiente"}</Text>
     </View>
     <View style={styles.acciones}>
-      <AppButton mode="contained" icon="cash-register" onPress={onCobrar} style={{ flex: 1 }}>Cobrar</AppButton>
+      <AppButton mode="contained" icon="cash-register" onPress={onAbrir} style={{ flex: 1 }}>Abrir cuenta</AppButton>
       {!parcial ? <AppButton mode="outlined" icon="cancel" onPress={onAnular} style={{ flex: 1 }} textColor={colors.danger}>Anular</AppButton> : null}
     </View>
   </View>;
