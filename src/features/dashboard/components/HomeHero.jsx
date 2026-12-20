@@ -32,9 +32,9 @@ export default function HomeHero({ name, plan, topInset, onNotifications, onHelp
       <View style={styles.welcome}>
         <View style={styles.welcomeCopy}>
           <Text style={styles.hello} numberOfLines={1}>¡Hola, {shortName(name)}!</Text>
-          <Text style={styles.subtitle}>
-            {total > 0 ? `Has completado ${Math.min(completed, total)} de ${total} ejercicios de tu plan.` : "Play · Move · Revive"}
-          </Text>
+          {total > 0 ? <Text style={styles.subtitle}>
+            Has completado {Math.min(completed, total)} de {total} ejercicios de tu plan.
+          </Text> : null}
         </View>
         {total > 0 && <View style={styles.progress}>
           <MaterialCommunityIcons name="dumbbell" color={colors.accent} size={20} />
