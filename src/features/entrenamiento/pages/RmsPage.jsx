@@ -14,6 +14,8 @@ import AppBadge from "../../../components/common/AppBadge";
 import { getScreenBottomPadding } from "../../../styles/layout";
 import { useRefreshOnFocus } from "../../../hooks/useRefreshOnFocus";
 
+const TIPOS_RM = { INICIAL: "A ojo", DIRECTO: "RM directo", ESTIMADO: "RM estimado", DEPORTISTA: "Puesto por ti" };
+
 export default function RMsPage() {
   const insets = useSafeAreaInsets();
   const scrollRef = useRef(null);
@@ -87,7 +89,7 @@ export default function RMsPage() {
                   <View style={styles.recordInfo}>
                     <View style={styles.titleRow}>
                       <Text style={styles.ejercicio} numberOfLines={2}>{rm.ejercicio || "Desconocido"}</Text>
-                      <AppBadge tone="purple">RM estimado</AppBadge>
+                      <AppBadge tone="purple">{TIPOS_RM[rm.tipo_registro] || "RM estimado"}</AppBadge>
                     </View>
                     <Text style={styles.rmValue}>{formatNumber(rm.rm_estimado)} <Text style={styles.rmUnit}>kg</Text></Text>
                     <Text style={styles.lbValue}>{formatNumber(rm.rm_estimado_lb || Number(rm.rm_estimado) * 2.2046226218)} lb</Text>
@@ -109,7 +111,7 @@ export default function RMsPage() {
                 </View>
                 <View style={styles.testBox}>
                   <Text style={styles.testTitle}>Prueba registrada</Text>
-                  <Text style={styles.testText}>{formatNumber(rm.peso)} kg / {formatNumber(rm.peso_lb || Number(rm.peso) * 2.2046226218)} lb · {rm.repeticiones_usadas || rm.repeticiones || "-"} repeticiones · {String(rm.tipo_registro || "ESTIMADO").replaceAll("_", " ")}</Text>
+                  <Text style={styles.testText}>{formatNumber(rm.peso)} kg / {formatNumber(rm.peso_lb || Number(rm.peso) * 2.2046226218)} lb · {rm.repeticiones_usadas || rm.repeticiones || "-"} repeticiones</Text>
                 </View>
                 <Text style={styles.percentTitle}>Cargas sugeridas según tu RM</Text>
                 <View style={styles.percentGrid}>

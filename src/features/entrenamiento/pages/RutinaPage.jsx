@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useRef, useState } from "react";
+import { useFocusEffect } from "expo-router";
 import { ActivityIndicator, Pressable, RefreshControl, ScrollView, StyleSheet, View } from "react-native";
 import { Text } from "react-native-paper";
 import { MaterialCommunityIcons } from "@expo/vector-icons";
@@ -26,12 +27,15 @@ export default function RoutinePage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
 
+  const cargado = useRef("");
   const load = useCallback(async () => {
-    setLoading(true);
+    // Al volver del detalle se actualiza sin vaciar la lista (pudo poner su RM).
+    if (cargado.current !== `${week}-${day}`) setLoading(true);
     setError("");
     try {
       const respuesta = await consultarMiRutina(week, day);
       setData(respuesta);
+      cargado.current = `${week ?? respuesta?.semana}-${day}`;
       if (week == null && respuesta?.semana) setWeek(Number(respuesta.semana));
     } catch (_err) {
       setData(null);
@@ -41,10 +45,7 @@ export default function RoutinePage() {
     }
   }, [week, day]);
 
-  useEffect(() => {
-    // eslint-disable-next-line react-hooks/set-state-in-effect
-    load();
-  }, [load]);
+  useFocusEffect(useCallback(() => { load(); }, [load]));
 
   const estado = data?.estado;
   const maxWeeks = Math.max(1, Math.min(52, Number(data?.total_semanas || 1)));
@@ -81,7 +82,7 @@ export default function RoutinePage() {
         <Text style={styles.sectionTitle}>Selecciona tu semana</Text>
         <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.choices}>
           {Array.from({length:maxWeeks}, (_,i)=>i+1).map(n=><Pressable key={n} onPress={()=>setWeek(n)} style={[styles.chip,week===n&&styles.chipActive]}>
-            <Text style={[styles.chipText,week===n&&styles.chipTextActive]}>Semana {n}</Text>
+            <Text style={[styles.chipText,week===n&&styles.chipTextActive]}>Semana {n}{n===Number(data.semana_en_curso)?" · actual":""}</Text>
           </Pressable>)}
         </ScrollView>
         <Text style={styles.sectionTitle}>Día de entrenamiento</Text>

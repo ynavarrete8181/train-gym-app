@@ -3,6 +3,7 @@ import { View } from "react-native";
 import { Text } from "react-native-paper";
 import { MaterialCommunityIcons } from "@expo/vector-icons";
 import AppSegmentedSelector from "../../../components/common/AppSegmentedSelector";
+import { faltaRm } from "../utils/cargas";
 import { colors } from "../../../styles/colors";
 import { typography } from "../../../styles/typography";
 
@@ -105,7 +106,7 @@ function SerieInlineDetail({ serie }) {
           <Text style={{ color: status.color, fontSize: 11, fontWeight: "900" }}>
             {prescription.carga_redondeada
               ? `${formatNumber(prescription.carga_redondeada)} kg · ${formatNumber(prescription.carga_libras ?? Number(prescription.carga_redondeada) * 2.2046226218)} lb`
-              : isMissingRmPrescription(serie)
+              : faltaRm(serie)
                 ? "RM pendiente"
                 : serie.target_load || "Libre"}
           </Text>
@@ -115,8 +116,8 @@ function SerieInlineDetail({ serie }) {
       <Text style={{ color: colors.textSoft, fontSize: 12, fontWeight: "800", lineHeight: 17 }}>
         {prescription.carga_redondeada
           ? (prescription.barra_kg ? "Carga de barra" : "Carga indicada")
-          : isMissingRmPrescription(serie)
-            ? "Ingresa un RM estimado para calcular los pesos de esta sesión."
+          : faltaRm(serie)
+            ? "Pon tu peso arriba para calcular los kilos."
             : formatSerieTarget(serie)}
       </Text>
 
@@ -265,7 +266,7 @@ function formatSerieTarget(item) {
 }
 
 function getSerieStatus(item) {
-  if (isMissingRmPrescription(item)) {
+  if (faltaRm(item)) {
     return {
       color: colors.warning,
       border: "rgba(245,158,11,0.34)",
@@ -288,12 +289,6 @@ function getSerieStatus(item) {
   };
 }
 
-function isMissingRmPrescription(item) {
-  return String(item?.tipo_carga || "").toUpperCase() === "PORCENTAJE_RM"
-    && item?.prescripcion_carga
-    && !item.prescripcion_carga.carga_redondeada;
-}
-
 function formatRmSource(source) {
   switch (source) {
     case "plan_rm_registro":
@@ -304,8 +299,9 @@ function formatRmSource(source) {
       return "último RM registrado";
     case "estimado_por_historial":
       return "estimado por historial";
-    case "estimado_manual_sesion":
-      return "estimado de esta sesión";
+    case "rm_deportista":
+    case "rm_temporal_app":
+      return "puesto por ti";
     default:
       return "RM";
   }
