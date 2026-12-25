@@ -3,6 +3,7 @@ import { ActivityIndicator, Pressable, StyleSheet, TextInput, View } from "react
 import { Text } from "react-native-paper";
 import { MaterialCommunityIcons } from "@expo/vector-icons";
 import { colors } from "../../../styles/colors";
+import { LB_POR_KG } from "../utils/cargas";
 import { calculateTemporaryRmLoads, clearTemporaryRm } from "../services/rutinaService";
 
 const aNumero = (valor) => {
@@ -16,11 +17,13 @@ const aNumero = (valor) => {
  */
 export default function MiRmCard({ contexto, rmPropio, conBarra, onSeries }) {
   const [peso, setPeso] = useState("");
+  const [unidad, setUnidad] = useState("kg");
   const [reps, setReps] = useState("1");
   const [guardando, setGuardando] = useState(false);
   const [error, setError] = useState("");
 
-  const kg = aNumero(peso);
+  const valor = aNumero(peso);
+  const kg = valor && unidad === "lb" ? Math.round((valor / LB_POR_KG) * 100) / 100 : valor;
   const repeticiones = Number(reps);
   const repsValidas = Number.isInteger(repeticiones) && repeticiones >= 1 && repeticiones <= 10;
   const puede = Boolean(kg) && repsValidas && !guardando;
@@ -51,12 +54,16 @@ export default function MiRmCard({ contexto, rmPropio, conBarra, onSeries }) {
       </View>
       <Text style={styles.ayuda}>
         {rmPropio ? "Lo pusiste tú. Cuando tu entrenador te tome el RM, se usará el suyo." : "Pon un peso que ya levantas y cuántas veces, y te decimos los kilos de cada serie."}
-        {conBarra ? " Incluye la barra de 20 kg." : ""}
+        {conBarra ? " Incluye la barra de 20 kg (44 lb)." : ""}
       </Text>
       <View style={styles.fila}>
-        <View style={styles.campo}>
-          <Text style={styles.etiqueta}>Peso (kg)</Text>
-          <TextInput style={styles.input} keyboardType="decimal-pad" value={peso} onChangeText={(v) => { setPeso(v); setError(""); }} accessibilityLabel="Peso en kilos" />
+        <View style={[styles.campo, styles.campoPeso]}>
+          <View style={styles.unidades}>
+            <Text style={styles.etiqueta}>Peso</Text>
+            {["kg", "lb"].map((u) => <Pressable key={u} onPress={() => setUnidad(u)} hitSlop={8} accessibilityRole="button" accessibilityLabel={u === "kg" ? "Kilos" : "Libras"} accessibilityState={{ selected: unidad === u }}
+              style={[styles.unidad, unidad === u && styles.unidadActiva]}><Text style={[styles.unidadTexto, unidad === u && styles.unidadTextoActivo]}>{u}</Text></Pressable>)}
+          </View>
+          <TextInput style={styles.input} keyboardType="decimal-pad" value={peso} onChangeText={(v) => { setPeso(v); setError(""); }} accessibilityLabel={unidad === "kg" ? "Peso en kilos" : "Peso en libras"} />
         </View>
         <View style={styles.campo}>
           <Text style={styles.etiqueta}>Repeticiones</Text>
@@ -80,6 +87,12 @@ const styles = StyleSheet.create({
   borrar: { color: "#B91C1C", fontSize: 12, fontWeight: "800" },
   ayuda: { color: colors.textSoft, fontSize: 12, lineHeight: 17 },
   campo: { flex: 1, gap: 4 },
+  campoPeso: { flex: 1.3 },
+  unidades: { flexDirection: "row", alignItems: "center", gap: 5 },
+  unidad: { paddingHorizontal: 8, paddingVertical: 2, borderRadius: 7, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.white },
+  unidadActiva: { backgroundColor: colors.primaryDark, borderColor: colors.primaryDark },
+  unidadTexto: { color: colors.text, fontSize: 11, fontWeight: "800" },
+  unidadTextoActivo: { color: colors.white },
   etiqueta: { color: colors.textSoft, fontSize: 11, fontWeight: "700" },
   input: { minHeight: 44, borderRadius: 10, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.white, paddingHorizontal: 12, color: colors.text, fontSize: 15, fontWeight: "800" },
   boton: { minHeight: 44, minWidth: 92, borderRadius: 10, paddingHorizontal: 14, backgroundColor: colors.primaryDark, alignItems: "center", justifyContent: "center" },

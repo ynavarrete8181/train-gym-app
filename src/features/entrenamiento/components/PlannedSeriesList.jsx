@@ -3,7 +3,7 @@ import { View } from "react-native";
 import { Text } from "react-native-paper";
 import { MaterialCommunityIcons } from "@expo/vector-icons";
 import AppSegmentedSelector from "../../../components/common/AppSegmentedSelector";
-import { faltaRm } from "../utils/cargas";
+import { discosPorLado, faltaRm } from "../utils/cargas";
 import { colors } from "../../../styles/colors";
 import { typography } from "../../../styles/typography";
 
@@ -172,26 +172,18 @@ function DetailPill({ icon, value }) {
 }
 
 function BarSetupLines({ prescription }) {
-  const bar = prescription.barra_kg || 20;
-  const plates = Array.isArray(prescription.discos_por_lado) ? prescription.discos_por_lado : [];
+  const { kg, lb } = discosPorLado(prescription);
 
   return (
     <View style={{ gap: 4 }}>
-      <SetupLine label="Barra" value={`${formatNumber(bar)} kg`} />
-      <SetupLine label="Por lado" value={plates.length ? "" : "sin discos"} />
-      {plates.map((plate) => (
-        <SetupLine
-          key={`${plate.cantidad}-${plate.peso}`}
-          indent
-          label={`${plate.cantidad} x`}
-          value={`${formatNumber(plate.peso)} kg`}
-        />
-      ))}
+      <SetupLine label="Barra" value={`${formatNumber(prescription.barra_kg || 20)} kg`} />
+      <SetupLine label="Por lado" value={kg ? `${kg} kg` : "sin discos"} />
+      {lb ? <SetupLine label="o en libras" value={`${lb} lb · total ${formatNumber(prescription.carga_con_discos_lb)} kg`} /> : null}
     </View>
   );
 }
 
-function SetupLine({ label, value, indent = false }) {
+function SetupLine({ label, value }) {
   return (
     <View
       style={{
@@ -206,12 +198,10 @@ function SetupLine({ label, value, indent = false }) {
     >
       <Text
         style={{
-          width: indent ? 62 : 78,
-          marginLeft: indent ? 12 : 0,
+          width: 78,
           color: colors.textSoft,
           fontSize: 11,
           fontWeight: "900",
-          textAlign: indent ? "right" : "left",
         }}
       >
         {label}

@@ -7,11 +7,18 @@ export const faltaRm = (serie) => String(serie?.tipo_carga || "").toUpperCase() 
 
 export const usaRmPropio = (serie) => PUESTO_POR_EL_DEPORTISTA.includes(serie?.prescripcion_carga?.rm_origen);
 
-/** «Barra de 20 kg + 15 + 2,5 por lado»; vacío si el ejercicio no lleva barra. */
+export const LB_POR_KG = 2.2046226218;
+const sumaDiscos = (discos) => (discos || []).flatMap((d) => Array(d.cantidad).fill(numero(d.peso))).join(" + ");
+
+/** Discos de cada lado, en kg y en libras (en el gimnasio hay de los dos). */
+export const discosPorLado = (prescripcion) => ({ kg: sumaDiscos(prescripcion?.discos_por_lado), lb: sumaDiscos(prescripcion?.discos_por_lado_lb) });
+
+/** «Barra de 20 kg + 15 + 2,5 kg por lado (o 35 + 5 lb)»; vacío si el ejercicio no lleva barra. */
 export function textoBarra(serie) {
-  const { barra_kg: barra, discos_por_lado: discos, carga_redondeada: carga } = serie?.prescripcion_carga || {};
+  const { barra_kg: barra, carga_redondeada: carga } = serie?.prescripcion_carga || {};
   if (!barra || !carga) return "";
   if (Number(carga) < Number(barra)) return "";
-  if (!discos?.length) return `Solo la barra de ${numero(barra)} kg`;
-  return `Barra de ${numero(barra)} kg + ${discos.flatMap((d) => Array(d.cantidad).fill(numero(d.peso))).join(" + ")} kg por lado`;
+  const { kg, lb } = discosPorLado(serie.prescripcion_carga);
+  if (!kg) return `Solo la barra de ${numero(barra)} kg`;
+  return `Barra de ${numero(barra)} kg + ${kg} kg por lado${lb ? ` (o ${lb} lb)` : ""}`;
 }

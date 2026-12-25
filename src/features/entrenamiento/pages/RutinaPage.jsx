@@ -22,6 +22,8 @@ export default function RoutinePage() {
   const insets = useSafeAreaInsets();
   // null: la primera carga pide la semana en curso al backend.
   const [week, setWeek] = useState(null);
+  // null: la rutina que le toca; 0: la pizarra escrita para hoy; otro: una de las publicadas.
+  const [planId, setPlanId] = useState(null);
   const [day, setDay] = useState(currentDay);
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(true);
@@ -30,12 +32,12 @@ export default function RoutinePage() {
   const cargado = useRef("");
   const load = useCallback(async () => {
     // Al volver del detalle se actualiza sin vaciar la lista (pudo poner su RM).
-    if (cargado.current !== `${week}-${day}`) setLoading(true);
+    if (cargado.current !== `${planId}-${week}-${day}`) setLoading(true);
     setError("");
     try {
-      const respuesta = await consultarMiRutina(week, day);
+      const respuesta = await consultarMiRutina(week, day, planId);
       setData(respuesta);
-      cargado.current = `${week ?? respuesta?.semana}-${day}`;
+      cargado.current = `${planId}-${week ?? respuesta?.semana}-${day}`;
       if (week == null && respuesta?.semana) setWeek(Number(respuesta.semana));
     } catch (_err) {
       setData(null);
@@ -43,10 +45,14 @@ export default function RoutinePage() {
     } finally {
       setLoading(false);
     }
-  }, [week, day]);
+  }, [week, day, planId]);
 
   useFocusEffect(useCallback(() => { load(); }, [load]));
 
+  const opciones = data?.opciones || [];
+  const elegida = opciones.find((o) => o.id === planId) || opciones[0];
+  // Cada rutina va en su propia semana: al cambiar se abre la que esté en curso.
+  const elegir = (id) => { if (id !== elegida?.id) { setPlanId(id); setWeek(null); } };
   const estado = data?.estado;
   const maxWeeks = Math.max(1, Math.min(52, Number(data?.total_semanas || 1)));
   const exercises = Array.isArray(data?.ejercicios) ? data.ejercicios : [];
@@ -61,7 +67,12 @@ export default function RoutinePage() {
         <Text style={styles.noticeText}>{error}</Text>
         <Pressable onPress={load} style={styles.retry}><Text style={styles.retryText}>Reintentar</Text></Pressable>
       </AppCard> : null}
-      {/* Sin plan propio: se muestra la pizarra del día de su sede. */}
+      {!error && opciones.length > 1 ? <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.choices}>
+        {opciones.map((o) => <Pressable key={o.id} onPress={() => elegir(o.id)} accessibilityRole="button" accessibilityState={{ selected: o.id === elegida?.id }} style={[styles.chip, o.id === elegida?.id && styles.chipActive]}>
+          <Text style={[styles.chipText, o.id === elegida?.id && styles.chipTextActive]}>{o.tipo === "PROPIA" ? "Mi rutina" : o.nombre}</Text>
+        </Pressable>)}
+      </ScrollView> : null}
+      {/* Sin rutina propia ni publicada, o eligió la del día: la pizarra escrita a mano de su sede. */}
       {!error && data && estado === "SIN_PLAN_ENTRENAMIENTO" ? <PizarraDelDia refreshKey={data} /> : null}
       {!error && data && estado !== "DISPONIBLE" && estado !== "SIN_PLAN_ENTRENAMIENTO" ? <AppCard style={styles.notice}>
         <MaterialCommunityIcons name="clipboard-text-off-outline" size={39} color={colors.accentDark}/>
@@ -75,7 +86,7 @@ export default function RoutinePage() {
             <Text style={styles.memberTitle}>{data.membresia.nombre}</Text>
             <View style={styles.divider}/>
           </> : null}
-          <Text style={styles.eyebrow}>PLAN DE ENTRENAMIENTO</Text>
+          <Text style={styles.eyebrow}>{data.plan?.en_pizarra ? "EN LA PIZARRA" : "PLAN DE ENTRENAMIENTO"}</Text>
           <Text style={styles.planTitle}>{data.plan?.nombre}</Text>
           {data.plan?.objetivo ? <Text style={styles.objective}>{data.plan.objetivo}</Text> : null}
         </AppCard>
