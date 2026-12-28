@@ -10,6 +10,9 @@ export const conceptoCuenta = (cuenta) => {
   return cuenta.plan_nombre ? `${cuenta.plan_nombre}${periodo}` : (cuenta.concepto || "Venta");
 };
 
+/** Renovación que se paga antes de empezar: su cuenta se crea al confirmar el cobro. */
+export const textoAdelanto = (cuenta) => (cuenta?.por_adelantado ? `Por adelantado · empieza el ${fechaCorta(cuenta.periodo_fecha_inicio)}` : "");
+
 /** Congelación dentro del mes cobrado: el monto no cambia, pero el mes termina después. */
 export const textoCongelacion = (cuenta) => {
   let c = cuenta?.congelacion;
