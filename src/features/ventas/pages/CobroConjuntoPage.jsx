@@ -14,8 +14,8 @@ import { colors } from "../../../styles/colors";
 import { getScreenBottomPadding } from "../../../styles/layout";
 import { PagosCobroEditor, usePagosCobro } from "../components/PagosCobroEditor";
 import ResultadoCobro from "../components/ResultadoCobro";
-import { cobrarGrupo, obtenerCuentasAbiertas } from "../services/recepcionVentasService";
-import { conceptoCuenta, saldoDe } from "../utils/cuentas";
+import { cobrarGrupo, obtenerCuentasAbiertas, obtenerRenovacionesPorAdelantar } from "../services/recepcionVentasService";
+import { conceptoCuenta, saldoDe, textoAdelanto } from "../utils/cuentas";
 import { dinero } from "../utils/dinero";
 
 const normalizar = (texto) => String(texto || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
@@ -23,12 +23,15 @@ const normalizar = (texto) => String(texto || "").normalize("NFD").replace(/[\u0
 /**
  * Cobro conjunto (como CobroConjuntoDialog de la web): cuentas de distintos clientes
  * pagadas con un solo dinero. Mínimo dos cuentas de clientes registrados; el cobro
- * queda a nombre de quien paga y cada cuenta queda pagada por separado.
+ * queda a nombre de quien paga y cada cuenta queda pagada por separado. También se agregan
+ * renovaciones por adelantado: su cuenta se crea al confirmar el cobro.
  */
 export default function CobroConjuntoPage() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const [cuentas, setCuentas] = useState([]);
+  const [adelantos, setAdelantos] = useState([]);
+  const [errorAdelantos, setErrorAdelantos] = useState(false);
   const [cargando, setCargando] = useState(true);
   const [error, setError] = useState("");
   const [busqueda, setBusqueda] = useState("");
@@ -45,11 +48,14 @@ export default function CobroConjuntoPage() {
       .then((lista) => { if (vigente) setCuentas(lista); })
       .catch((e) => { if (vigente) setError(normalizeApiError(e, "No se pudieron cargar las cuentas.")); })
       .finally(() => { if (vigente) setCargando(false); });
+    obtenerRenovacionesPorAdelantar()
+      .then((lista) => { if (vigente) setAdelantos(lista); })
+      .catch(() => { if (vigente) setErrorAdelantos(true); });
     return () => { vigente = false; };
   }, []);
 
   // Solo cuentas de clientes registrados: el pagador debe ser una persona identificada.
-  const disponibles = useMemo(() => cuentas.filter((c) => c.cliente_persona_id), [cuentas]);
+  const disponibles = useMemo(() => [...cuentas, ...adelantos].filter((c) => c.cliente_persona_id), [cuentas, adelantos]);
   const elegidas = useMemo(() => seleccion.map((id) => disponibles.find((c) => c.id === id)).filter(Boolean), [seleccion, disponibles]);
   const pagadores = useMemo(() => {
     const vistos = new Map();
@@ -65,6 +71,7 @@ export default function CobroConjuntoPage() {
     .filter((c) => [c.cliente_nombre, c.cliente_identificacion, c.codigo_deportista, c.numero].some((v) => normalizar(v).includes(texto)))
     .slice(0, 8);
 
+  const conAdelanto = elegidas.some((c) => c.por_adelantado);
   const saldoCobro = Math.round(elegidas.reduce((t, c) => t + saldoDe(c), 0) * 100) / 100;
   const cobro = usePagosCobro(saldoCobro);
   const observacionSugerida = pagador && elegidas.length > 1
@@ -82,10 +89,11 @@ export default function CobroConjuntoPage() {
     if (elegidas.length < 2) return setError("Agrega al menos dos cuentas para un cobro conjunto.");
     const problema = cobro.errorPagos();
     if (problema) return setError(problema);
+    if (conAdelanto && cobro.totalPagos < saldoCobro) return setError(`Un cobro con renovaciones por adelantado se paga completo: el total es ${dinero(saldoCobro)}.`);
     const pagos = cobro.pagosParaEnviar();
     setEnviando(true);
     try {
-      const respuesta = await cobrarGrupo({ conjunto: true, responsablePersonaId: Number(pagador.id), ventaIds: elegidas.map((c) => c.id), observaciones: observacionesVista || null, pagos });
+      const respuesta = await cobrarGrupo({ conjunto: true, responsablePersonaId: Number(pagador.id), ventaIds: elegidas.filter((c) => !c.por_adelantado).map((c) => c.id), cuotaIds: elegidas.filter((c) => c.por_adelantado).map((c) => c.cuota_id), observaciones: observacionesVista || null, pagos });
       setResultado({ respuesta, pagos, metodosTexto: cobro.metodosTexto });
     } catch (e) {
       setError(normalizeApiError(e, "No se pudo registrar el cobro conjunto."));
@@ -121,10 +129,11 @@ export default function CobroConjuntoPage() {
               <View style={{ flex: 1 }}>
                 <Text style={styles.nombre}>{c.cliente_nombre}</Text>
                 <Text style={styles.meta} numberOfLines={1}>{c.numero} · {conceptoCuenta(c)}</Text>
+                {c.por_adelantado ? <Text style={styles.adelanto}>{textoAdelanto(c)}</Text> : null}
               </View>
               <Text style={styles.valor}>{dinero(saldoDe(c))}</Text>
               <MaterialCommunityIcons name="plus-circle-outline" size={22} color={colors.primaryStrong} />
-            </Pressable>) : <Text style={styles.meta}>No hay cuentas abiertas con ese dato.</Text>}
+            </Pressable>) : <Text style={styles.meta}>No hay cuentas abiertas ni renovaciones por adelantar con ese dato.</Text>}
           </View> : null}
 
           <Text style={styles.titulo}>Cuentas a cobrar</Text>
@@ -134,10 +143,13 @@ export default function CobroConjuntoPage() {
               <View style={{ flex: 1 }}>
                 <Text style={styles.nombre}>{c.cliente_nombre}</Text>
                 <Text style={styles.meta} numberOfLines={1}>{c.numero} · {conceptoCuenta(c)}</Text>
+                {c.por_adelantado ? <Text style={styles.adelanto}>{textoAdelanto(c)}</Text> : null}
               </View>
               <Text style={styles.valor}>{dinero(saldoDe(c))}</Text>
             </Pressable>)}
           </View> : <Text style={styles.info}>Busca y agrega la cuenta de cada cliente que entra en este pago.</Text>}
+          {conAdelanto ? <Text style={styles.info}>La cuenta por adelantado se crea al confirmar el cobro y se paga completa. El período se activa solo el día que empieza.</Text> : null}
+          {errorAdelantos ? <Text style={styles.alerta}>No se pudieron consultar las renovaciones por adelantar. Las cuentas abiertas sí se pueden cobrar.</Text> : null}
           {elegidas.length === 1 ? <Text style={styles.alerta}>Agrega al menos otra cuenta. Si paga una sola persona, cóbrala desde Cuentas por cobrar.</Text> : null}
 
           {pagadores.length ? <>
@@ -172,6 +184,7 @@ const styles = StyleSheet.create({
   label: { fontSize: 12, fontWeight: "800", color: colors.textSoft },
   nombre: { fontSize: 14, fontWeight: "800", color: colors.text },
   meta: { fontSize: 11, color: colors.textMuted },
+  adelanto: { fontSize: 11, color: colors.primaryStrong, fontWeight: "800" },
   muted: { fontSize: 13, color: colors.textSoft },
   valor: { fontSize: 14, fontWeight: "900", color: colors.text },
   info: { fontSize: 13, color: colors.info, fontWeight: "700" },
