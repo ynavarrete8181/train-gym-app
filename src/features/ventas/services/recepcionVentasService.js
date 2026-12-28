@@ -39,6 +39,12 @@ export async function obtenerCuentasAbiertas() {
   return Array.isArray(lista) ? lista : [];
 }
 
+// Renovaciones que aún no empiezan y se pueden cobrar hoy en un cobro conjunto.
+export async function obtenerRenovacionesPorAdelantar() {
+  const lista = datos(await apiClient.get("/base/ventas/pos/renovaciones-por-adelantar"));
+  return Array.isArray(lista) ? lista : [];
+}
+
 export async function obtenerDetalleCuenta(ventaId) {
   return datos(await apiClient.get(`/base/ventas/ventas/${ventaId}/detalle`));
 }
@@ -91,9 +97,9 @@ export async function anularCuenta(ventaId, motivo) {
 }
 
 // Un solo pago para varias cuentas: las del tutor, o un cobro conjunto (conjunto: true).
-export async function cobrarGrupo({ responsablePersonaId, ventaIds, conjunto = false, observaciones = null, pagos }) {
+export async function cobrarGrupo({ responsablePersonaId, ventaIds, cuotaIds = [], conjunto = false, observaciones = null, pagos }) {
   return datos(await apiClient.post("/base/ventas/pos/cobrar-grupo", {
-    ...(conjunto ? { conjunto: true } : {}),
+    ...(conjunto ? { conjunto: true, cuota_ids: cuotaIds } : {}),
     responsable_persona_id: responsablePersonaId, venta_ids: ventaIds, observaciones,
     pagos: pagos.map(({ metodo_pago, monto, efectivo_recibido, referencia, institucion_financiera_id }) => ({ metodo_pago, monto, efectivo_recibido, referencia, institucion_financiera_id })),
   }));
