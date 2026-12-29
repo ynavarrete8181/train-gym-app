@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useRef, useState } from "react";
+import { useFocusEffect } from "expo-router";
 import { ActivityIndicator, Pressable, RefreshControl, ScrollView, StyleSheet, View } from "react-native";
 import { Text } from "react-native-paper";
 import { MaterialCommunityIcons } from "@expo/vector-icons";
@@ -7,31 +8,34 @@ import AppHeader from "../../../components/common/AppHeader";
 import AppCard from "../../../components/common/AppCard";
 import RoutineExerciseCard from "../components/RoutineExerciseCard";
 import PizarraDelDia from "../components/PizarraDelDia";
+import { SelectorDia, SelectorOpciones, SelectorSemana } from "../components/SelectorRutina";
 import { consultarMiRutina } from "../services/miRutinaService";
+import { DIAS } from "../utils/rutina";
 import { colors } from "../../../styles/colors";
 import { getScreenBottomPadding } from "../../../styles/layout";
 
-const DIAS = [
-  ["LUNES", "Lun"], ["MARTES", "Mar"], ["MIERCOLES", "Mié"],
-  ["JUEVES", "Jue"], ["VIERNES", "Vie"], ["SABADO", "Sáb"], ["DOMINGO", "Dom"],
-];
-const currentDay = () => DIAS[(new Date().getDay() + 6) % 7][0];
+const currentDay = () => DIAS[(new Date().getDay() + 6) % 7];
 
 export default function RoutinePage() {
   const insets = useSafeAreaInsets();
   // null: la primera carga pide la semana en curso al backend.
   const [week, setWeek] = useState(null);
+  // null: la rutina que le toca; 0: la pizarra escrita para hoy; otro: una de las publicadas.
+  const [planId, setPlanId] = useState(null);
   const [day, setDay] = useState(currentDay);
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
 
+  const cargado = useRef("");
   const load = useCallback(async () => {
-    setLoading(true);
+    // Al volver del detalle se actualiza sin vaciar la lista (pudo poner su RM).
+    if (cargado.current !== `${planId}-${week}-${day}`) setLoading(true);
     setError("");
     try {
-      const respuesta = await consultarMiRutina(week, day);
+      const respuesta = await consultarMiRutina(week, day, planId);
       setData(respuesta);
+      cargado.current = `${planId}-${week ?? respuesta?.semana}-${day}`;
       if (week == null && respuesta?.semana) setWeek(Number(respuesta.semana));
     } catch (_err) {
       setData(null);
@@ -39,13 +43,14 @@ export default function RoutinePage() {
     } finally {
       setLoading(false);
     }
-  }, [week, day]);
+  }, [week, day, planId]);
 
-  useEffect(() => {
-    // eslint-disable-next-line react-hooks/set-state-in-effect
-    load();
-  }, [load]);
+  useFocusEffect(useCallback(() => { load(); }, [load]));
 
+  const opciones = data?.opciones || [];
+  const elegida = opciones.find((o) => o.id === planId) || opciones[0];
+  // Cada rutina va en su propia semana: al cambiar se abre la que esté en curso.
+  const elegir = (id) => { if (id !== elegida?.id) { setPlanId(id); setWeek(null); } };
   const estado = data?.estado;
   const maxWeeks = Math.max(1, Math.min(52, Number(data?.total_semanas || 1)));
   const exercises = Array.isArray(data?.ejercicios) ? data.ejercicios : [];
@@ -60,7 +65,8 @@ export default function RoutinePage() {
         <Text style={styles.noticeText}>{error}</Text>
         <Pressable onPress={load} style={styles.retry}><Text style={styles.retryText}>Reintentar</Text></Pressable>
       </AppCard> : null}
-      {/* Sin plan propio: se muestra la pizarra del día de su sede. */}
+      {!error ? <SelectorOpciones opciones={opciones} elegida={elegida} propia="Mi rutina" onElegir={elegir} /> : null}
+      {/* Sin rutina propia ni publicada, o eligió la del día: la pizarra escrita a mano de su sede. */}
       {!error && data && estado === "SIN_PLAN_ENTRENAMIENTO" ? <PizarraDelDia refreshKey={data} /> : null}
       {!error && data && estado !== "DISPONIBLE" && estado !== "SIN_PLAN_ENTRENAMIENTO" ? <AppCard style={styles.notice}>
         <MaterialCommunityIcons name="clipboard-text-off-outline" size={39} color={colors.accentDark}/>
@@ -74,22 +80,14 @@ export default function RoutinePage() {
             <Text style={styles.memberTitle}>{data.membresia.nombre}</Text>
             <View style={styles.divider}/>
           </> : null}
-          <Text style={styles.eyebrow}>PLAN DE ENTRENAMIENTO</Text>
+          <Text style={styles.eyebrow}>{data.plan?.en_pizarra ? "EN LA PIZARRA" : "PLAN DE ENTRENAMIENTO"}</Text>
           <Text style={styles.planTitle}>{data.plan?.nombre}</Text>
           {data.plan?.objetivo ? <Text style={styles.objective}>{data.plan.objetivo}</Text> : null}
         </AppCard>
         <Text style={styles.sectionTitle}>Selecciona tu semana</Text>
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.choices}>
-          {Array.from({length:maxWeeks}, (_,i)=>i+1).map(n=><Pressable key={n} onPress={()=>setWeek(n)} style={[styles.chip,week===n&&styles.chipActive]}>
-            <Text style={[styles.chipText,week===n&&styles.chipTextActive]}>Semana {n}</Text>
-          </Pressable>)}
-        </ScrollView>
+        <SelectorSemana total={maxWeeks} semana={week} enCurso={data.semana_en_curso} onSemana={setWeek} />
         <Text style={styles.sectionTitle}>Día de entrenamiento</Text>
-        <View style={styles.days}>
-          {DIAS.map(([key,label])=><Pressable key={key} onPress={()=>setDay(key)} style={[styles.day,day===key&&styles.chipActive]}>
-            <Text style={[styles.chipText,day===key&&styles.chipTextActive]}>{label}</Text>
-          </Pressable>)}
-        </View>
+        <SelectorDia dia={day} onDia={setDay} />
         <View style={styles.sectionHeader}>
           <Text style={styles.sectionTitle}>Ejercicios</Text>
           <Text style={styles.count}>{exercises.length} asignados</Text>
@@ -119,13 +117,6 @@ const styles=StyleSheet.create({
   planTitle:{fontSize:16,fontWeight:"900",color:colors.text},
   objective:{fontSize:12,color:colors.textSoft,marginTop:4},
   sectionTitle:{fontSize:17,fontWeight:"900",color:colors.text},
-  choices:{gap:9,paddingVertical:2},
-  chip:{borderRadius:14,borderWidth:1,borderColor:colors.border,backgroundColor:colors.white,paddingHorizontal:15,paddingVertical:10},
-  chipActive:{backgroundColor:colors.primaryDark,borderColor:colors.primaryDark},
-  chipText:{fontSize:12,fontWeight:"800",color:colors.text},
-  chipTextActive:{color:colors.white},
-  days:{flexDirection:"row",gap:4,justifyContent:"space-between"},
-  day:{flex:1,alignItems:"center",paddingVertical:11,borderRadius:11,backgroundColor:colors.white,borderWidth:1,borderColor:colors.border},
   sectionHeader:{flexDirection:"row",justifyContent:"space-between",alignItems:"center"},
   count:{fontSize:12,color:colors.textSoft,fontWeight:"700"},
 });

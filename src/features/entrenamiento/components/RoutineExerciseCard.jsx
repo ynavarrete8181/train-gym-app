@@ -3,6 +3,8 @@ import { useRouter } from "expo-router";
 import { Text } from "react-native-paper";
 import { MaterialCommunityIcons } from "@expo/vector-icons";
 import AppCard from "../../../components/common/AppCard";
+import { faltaRm, textoBarra } from "../utils/cargas";
+import { MODOS_TRANSFERENCIA, textoTransferencia } from "../utils/transferencias";
 import { colors } from "../../../styles/colors";
 
 const metric = (value, fallback = "—") => value === null || value === undefined || value === "" ? fallback : String(value);
@@ -28,6 +30,7 @@ export default function RoutineExerciseCard({ ejercicio, index, planId, week, da
       rm_origen: ejercicio.rm_estimado ? "registro_rm" : null,
     },
     }));
+  const barra = textoBarra(plannedSeries[0]);
   const openDetail = () => router.push({ pathname: `/exercise/${ejercicio.ejercicio_id}`, params: {
     plan_id: planId, plan_ejercicio_id: ejercicio.id, week, day,
     series: ejercicio.series, reps: ejercicio.repeticiones,
@@ -50,7 +53,9 @@ export default function RoutineExerciseCard({ ejercicio, index, planId, week, da
       <View style={styles.metric}><Text style={styles.caption}>Descanso</Text><Text style={styles.value}>{ejercicio.descanso_segundos != null ? `${ejercicio.descanso_segundos}s` : "—"}</Text></View>
     </View>
     <View style={styles.detailRow}><MaterialCommunityIcons name="weight-lifter" size={17} color={colors.accentDark}/><Text style={styles.detail}>{ejercicio.peso_sugerido != null ? `${ejercicio.peso_sugerido} kg · ${ejercicio.peso_sugerido_lb} lb · ${objetivo}` : objetivo}</Text></View>
-    {ejercicio.transferencias?.length ? <View style={styles.detailRow}><MaterialCommunityIcons name="transfer-right" size={17} color={colors.accentDark}/><Text style={styles.detail}>{ejercicio.transferencias.length} transferencia(s) asociada(s)</Text></View> : null}
+    {barra ? <Text style={styles.barra}>Primera serie: {barra}</Text> : null}
+    {plannedSeries.some(faltaRm) ? <Text style={styles.sinRm}>Falta tu RM: ponlo en el detalle para ver los kilos.</Text> : null}
+    {(ejercicio.transferencias || []).map((t) => <View key={t.id} style={styles.detailRow}><MaterialCommunityIcons name="transfer-right" size={17} color={colors.accentDark}/><Text style={styles.detail}>{MODOS_TRANSFERENCIA[t.modo_aplicacion]}: <Text style={styles.transferencia}>{textoTransferencia(t)}</Text></Text></View>)}
     <Pressable onPress={openDetail} style={styles.detailButton}>
       <MaterialCommunityIcons name="eye-outline" size={18} color={colors.white}/>
       <Text style={styles.detailButtonText}>Ver detalle y registrar</Text>
@@ -71,7 +76,10 @@ const styles=StyleSheet.create({
   caption:{fontSize:10,color:colors.textSoft,fontWeight:"700"},
   value:{fontSize:14,fontWeight:"900",color:colors.text,marginTop:5},
   detailRow:{flexDirection:"row",alignItems:"center",gap:6},
-  detail:{color:colors.textSoft,fontSize:12},
+  detail:{flex:1,color:colors.textSoft,fontSize:12},
+  barra:{color:colors.text,fontSize:12,fontWeight:"700"},
+  sinRm:{color:"#92400E",fontSize:12,fontWeight:"700"},
+  transferencia:{color:colors.text,fontSize:12,fontWeight:"900"},
   detailButton:{backgroundColor:colors.primaryDark,borderRadius:12,paddingVertical:12,paddingHorizontal:14,flexDirection:"row",alignItems:"center",justifyContent:"center",gap:8},
   detailButtonText:{color:colors.white,fontSize:13,fontWeight:"900"},
 });

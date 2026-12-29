@@ -35,7 +35,7 @@ export default function AppModal({ visible, title, subtitle, icon = "information
             </TouchableOpacity>
           </View>
           <View style={styles.accent} />
-          <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
+          <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag" automaticallyAdjustKeyboardInsets style={styles.scroll}>
             {children}
           </ScrollView>
           {footer ? <View style={styles.footer}>{footer}</View> : null}
@@ -99,6 +99,9 @@ const styles = StyleSheet.create({
   accent: {
     height: 4,
     backgroundColor: colors.primary,
+  },
+  scroll: {
+    flexShrink: 1,
   },
   content: {
     padding: 18,

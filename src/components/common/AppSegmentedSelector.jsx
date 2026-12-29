@@ -28,6 +28,7 @@ export default function AppSegmentedSelector({
               styles.item,
               compact && styles.itemCompact,
               !horizontal && { flexBasis: getBasis(columns) },
+              !horizontal && columns > 3 && styles.itemEstrecho,
               isActive && styles.itemActive,
               (disabled || option.disabled) && !isActive && styles.itemDisabled,
             ]}
@@ -60,7 +61,7 @@ function getBasis(columns) {
   const safeColumns = Math.max(1, Number(columns) || 3);
   if (safeColumns <= 2) return "48.5%";
   if (safeColumns === 3) return "31.7%";
-  return "23.5%";
+  return "20%";
 }
 
 const styles = StyleSheet.create({
@@ -91,6 +92,12 @@ const styles = StyleSheet.create({
     minHeight: 36,
     paddingHorizontal: 10,
     paddingVertical: 7,
+  },
+  // Cuatro en una fila: se reparten el ancho en vez de partir la última a otra línea.
+  itemEstrecho: {
+    minWidth: 0,
+    flexGrow: 1,
+    paddingHorizontal: 6,
   },
   itemActive: {
     borderColor: colors.primary,
