@@ -22,3 +22,11 @@ export function textoBarra(serie) {
   if (!kg) return `Solo la barra de ${numero(barra)} kg`;
   return `Barra de ${numero(barra)} kg + ${kg} kg por lado${lb ? ` (o ${lb} lb)` : ""}`;
 }
+
+/** Qué levantar en una serie (mismo texto que la web); sin RM registrado solo se conoce el porcentaje. */
+export function textoCarga(serie) {
+  const kg = serie.target_load != null ? `${numero(serie.target_load)} kg / ${Math.round(serie.target_load * LB_POR_KG)} lb` : null;
+  if (serie.porcentaje_rm != null) return kg ? `${kg} (${numero(serie.porcentaje_rm)} % del RM)` : `${numero(serie.porcentaje_rm)} % del RM`;
+  if (serie.tipo_carga === "RPE") return serie.rpe != null ? `RPE ${numero(serie.rpe)}` : "RPE";
+  return kg || "Libre";
+}

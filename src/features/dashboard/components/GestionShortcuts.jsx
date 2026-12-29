@@ -9,6 +9,7 @@ import { colors } from "../../../styles/colors";
 const accesos = [
   { title: "Ventas", icon: "cash-register", route: "/(tabs)/explore/ventas", permisos: ["VENTAS-VENTAS", "VENTAS-TURNOS-CAJA", "VENTAS-COMPROBANTES"] },
   { title: "Entrenamiento", icon: "calendar-edit", route: "/(tabs)/explore/entrenamiento", permisos: ["ENTRENAMIENTO-PLANIFICACION"] },
+  { title: "Mis deportistas", icon: "account-group-outline", route: "/(tabs)/explore/mis-deportistas", permisos: ["ENTRENADOR-MIS-DEPORTISTAS"] },
   { title: "Resumen del día", icon: "chart-box-outline", route: "/(tabs)/explore/resumen-dia", permisos: ["DASHBOARD-EJECUTIVO"] },
 ];
 

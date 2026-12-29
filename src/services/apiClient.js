@@ -102,7 +102,11 @@ export const normalizeApiError = (error, fallbackMessage = "Ocurrió un error al
         : typeof message === "string" && message.trim() && !isTranslationKey(message) ? message : fallbackMessage);
   }
   if (status === 401) return "Credenciales incorrectas. Verifica tus datos e intenta nuevamente.";
-  if (status === 403) return "Tu cuenta no tiene permiso para realizar esta acción.";
+  if (status === 403) {
+    // El motivo del servidor («Este deportista no está asignado a ti») dice qué hacer; el genérico en inglés, no.
+    return typeof message === "string" && message.trim() && !isTranslationKey(message) && !/forbidden|unauthorized/i.test(message)
+      ? message : "Tu cuenta no tiene permiso para realizar esta acción.";
+  }
   if (status === 429) return "Demasiados intentos. Espera un momento antes de volver a intentarlo.";
   if (status >= 500) return "El servidor encontró un problema. Intenta nuevamente más tarde.";
 

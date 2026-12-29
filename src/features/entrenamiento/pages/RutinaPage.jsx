@@ -8,15 +8,13 @@ import AppHeader from "../../../components/common/AppHeader";
 import AppCard from "../../../components/common/AppCard";
 import RoutineExerciseCard from "../components/RoutineExerciseCard";
 import PizarraDelDia from "../components/PizarraDelDia";
+import { SelectorDia, SelectorOpciones, SelectorSemana } from "../components/SelectorRutina";
 import { consultarMiRutina } from "../services/miRutinaService";
+import { DIAS } from "../utils/rutina";
 import { colors } from "../../../styles/colors";
 import { getScreenBottomPadding } from "../../../styles/layout";
 
-const DIAS = [
-  ["LUNES", "Lun"], ["MARTES", "Mar"], ["MIERCOLES", "Mié"],
-  ["JUEVES", "Jue"], ["VIERNES", "Vie"], ["SABADO", "Sáb"], ["DOMINGO", "Dom"],
-];
-const currentDay = () => DIAS[(new Date().getDay() + 6) % 7][0];
+const currentDay = () => DIAS[(new Date().getDay() + 6) % 7];
 
 export default function RoutinePage() {
   const insets = useSafeAreaInsets();
@@ -67,11 +65,7 @@ export default function RoutinePage() {
         <Text style={styles.noticeText}>{error}</Text>
         <Pressable onPress={load} style={styles.retry}><Text style={styles.retryText}>Reintentar</Text></Pressable>
       </AppCard> : null}
-      {!error && opciones.length > 1 ? <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.choices}>
-        {opciones.map((o) => <Pressable key={o.id} onPress={() => elegir(o.id)} accessibilityRole="button" accessibilityState={{ selected: o.id === elegida?.id }} style={[styles.chip, o.id === elegida?.id && styles.chipActive]}>
-          <Text style={[styles.chipText, o.id === elegida?.id && styles.chipTextActive]}>{o.tipo === "PROPIA" ? "Mi rutina" : o.nombre}</Text>
-        </Pressable>)}
-      </ScrollView> : null}
+      {!error ? <SelectorOpciones opciones={opciones} elegida={elegida} propia="Mi rutina" onElegir={elegir} /> : null}
       {/* Sin rutina propia ni publicada, o eligió la del día: la pizarra escrita a mano de su sede. */}
       {!error && data && estado === "SIN_PLAN_ENTRENAMIENTO" ? <PizarraDelDia refreshKey={data} /> : null}
       {!error && data && estado !== "DISPONIBLE" && estado !== "SIN_PLAN_ENTRENAMIENTO" ? <AppCard style={styles.notice}>
@@ -91,17 +85,9 @@ export default function RoutinePage() {
           {data.plan?.objetivo ? <Text style={styles.objective}>{data.plan.objetivo}</Text> : null}
         </AppCard>
         <Text style={styles.sectionTitle}>Selecciona tu semana</Text>
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.choices}>
-          {Array.from({length:maxWeeks}, (_,i)=>i+1).map(n=><Pressable key={n} onPress={()=>setWeek(n)} style={[styles.chip,week===n&&styles.chipActive]}>
-            <Text style={[styles.chipText,week===n&&styles.chipTextActive]}>Semana {n}{n===Number(data.semana_en_curso)?" · actual":""}</Text>
-          </Pressable>)}
-        </ScrollView>
+        <SelectorSemana total={maxWeeks} semana={week} enCurso={data.semana_en_curso} onSemana={setWeek} />
         <Text style={styles.sectionTitle}>Día de entrenamiento</Text>
-        <View style={styles.days}>
-          {DIAS.map(([key,label])=><Pressable key={key} onPress={()=>setDay(key)} style={[styles.day,day===key&&styles.chipActive]}>
-            <Text style={[styles.chipText,day===key&&styles.chipTextActive]}>{label}</Text>
-          </Pressable>)}
-        </View>
+        <SelectorDia dia={day} onDia={setDay} />
         <View style={styles.sectionHeader}>
           <Text style={styles.sectionTitle}>Ejercicios</Text>
           <Text style={styles.count}>{exercises.length} asignados</Text>
@@ -131,13 +117,6 @@ const styles=StyleSheet.create({
   planTitle:{fontSize:16,fontWeight:"900",color:colors.text},
   objective:{fontSize:12,color:colors.textSoft,marginTop:4},
   sectionTitle:{fontSize:17,fontWeight:"900",color:colors.text},
-  choices:{gap:9,paddingVertical:2},
-  chip:{borderRadius:14,borderWidth:1,borderColor:colors.border,backgroundColor:colors.white,paddingHorizontal:15,paddingVertical:10},
-  chipActive:{backgroundColor:colors.primaryDark,borderColor:colors.primaryDark},
-  chipText:{fontSize:12,fontWeight:"800",color:colors.text},
-  chipTextActive:{color:colors.white},
-  days:{flexDirection:"row",gap:4,justifyContent:"space-between"},
-  day:{flex:1,alignItems:"center",paddingVertical:11,borderRadius:11,backgroundColor:colors.white,borderWidth:1,borderColor:colors.border},
   sectionHeader:{flexDirection:"row",justifyContent:"space-between",alignItems:"center"},
   count:{fontSize:12,color:colors.textSoft,fontWeight:"700"},
 });
