@@ -17,6 +17,8 @@ import {
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { z } from "zod";
 import { useAuth } from "../../../contexts/AuthContext";
+import { normalizeApiError } from "../../../services/apiClient";
+import { solicitarEnlaceClave } from "../services/claveService";
 import { colors } from "../../../styles/colors";
 import { appStyles } from "../../../styles/theme";
 import { getBottomSafePadding, getScreenTopPadding } from "../../../styles/layout";
@@ -51,6 +53,7 @@ export default function LoginPage() {
 
   const {
     control,
+    getValues,
     handleSubmit,
   } = useForm({
     resolver: zodResolver(schema),
@@ -80,6 +83,24 @@ export default function LoginPage() {
       showAlert("Revisa tus datos", firstError || "Completa los campos obligatorios.", "warning");
     }
   );
+
+  // Usa lo que ya escribió en «Cédula»; la respuesta no revela si la cuenta existe.
+  const olvideClave = async () => {
+    if (submittingRef.current) return;
+    const { data: identificador, success } = schema.shape.identificador.safeParse(getValues("identificador"));
+    if (!success) {
+      showAlert("¿Olvidaste tu contraseña?", "Escribe tu cédula arriba y vuelve a tocar aquí. Te enviaremos un correo para crear una nueva.", "info");
+      return;
+    }
+    submittingRef.current = true;
+    try {
+      showAlert("Revisa tu correo", await solicitarEnlaceClave(identificador), "info");
+    } catch (error) {
+      showAlert("No se pudo solicitar", normalizeApiError(error, "Intenta nuevamente en unos minutos."), "error");
+    } finally {
+      submittingRef.current = false;
+    }
+  };
 
   const overlayInputBase = {
     position: "absolute",
@@ -268,9 +289,11 @@ export default function LoginPage() {
             <Pressable
               onPress={() => setShowPassword((prev) => !prev)}
               hitSlop={10}
+              accessibilityRole="button"
+              accessibilityLabel={showPassword ? "Ocultar contraseña" : "Mostrar contraseña"}
               style={{
                 position: "absolute",
-                right: "18.7%",
+                right: "11%",
                 top: "61.8%",
                 width: 44,
                 height: 44,
@@ -278,6 +301,9 @@ export default function LoginPage() {
             />
 
             <Pressable
+              onPress={olvideClave}
+              accessibilityRole="button"
+              accessibilityLabel="¿Olvidaste tu contraseña?"
               style={{
                 position: "absolute",
                 right: "15.8%",
