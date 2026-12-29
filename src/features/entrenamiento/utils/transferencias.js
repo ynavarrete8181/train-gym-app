@@ -9,3 +9,5 @@ export function textoTransferencia(t) {
   if (medida.distancia_metros) return `${Number(medida.distancia_metros)} m de ${t.nombre}`;
   return t.nombre;
 }
+
+export const UNIDADES_TRANSFERENCIA = { repeticiones: "Repeticiones", tiempo_segundos: "Segundos", distancia_metros: "Metros" };

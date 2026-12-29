@@ -52,7 +52,7 @@ apiClient.interceptors.response.use(
 
 // Evita mostrar claves internas de traducción o mensajes técnicos del servidor.
 const isTranslationKey = (value) =>
-  /^(?:validation|auth|passwords|errors)\.[a-z0-9_.-]+$/i.test(String(value || "").trim());
+  /^(?:validation|auth|passwords|errors)\.[a-z0-9_.-]+(?: \(and \d+ more errors?\))?$/i.test(String(value || "").trim());
 
 const readableValidationError = (errors) => {
   if (!errors || typeof errors !== "object") return null;
@@ -96,8 +96,10 @@ export const normalizeApiError = (error, fallbackMessage = "Ocurrió un error al
     if (payload?.errors?.email && error?.config?.url?.includes("/base/auth/login")) {
       return "La API conectada utiliza una versión anterior del login (solicita correo). Configura EXPO_PUBLIC_API_URL con el backend de desarrollo actualizado.";
     }
-    return readableValidationError(payload?.errors)
-      || "Revisa la cédula o correo electrónico y la contraseña ingresados.";
+    const esAcceso = String(error?.config?.url || "").includes("/base/auth/");
+    return readableValidationError(payload?.errors || payload?.errores)
+      || (esAcceso ? "Revisa la cédula o correo electrónico y la contraseña ingresados."
+        : typeof message === "string" && message.trim() && !isTranslationKey(message) ? message : fallbackMessage);
   }
   if (status === 401) return "Credenciales incorrectas. Verifica tus datos e intenta nuevamente.";
   if (status === 403) return "Tu cuenta no tiene permiso para realizar esta acción.";
