@@ -8,6 +8,9 @@ import { kilos } from "../utils/rm";
 import { MODOS_TRANSFERENCIA, textoTransferencia } from "../utils/transferencias";
 import { planificacionStyles as styles } from "./planificacionStyles";
 
+// «7» o «6 a 8» son repeticiones; «40 segundos» o «10 por lado» ya se explican solos.
+const repeticiones = (reps) => (/^\d+(\s*(a|-|–)\s*\d+)?$/.test(String(reps).trim()) ? `${reps} rep.` : reps);
+
 /** Ejercicio que dirige quien ejecuta: todas las series a la vista, solo lectura. */
 export default function EjercicioEjecutorCard({ ejercicio: e, numero }) {
   return <View style={styles.tarjeta}>
@@ -23,7 +26,7 @@ export default function EjercicioEjecutorCard({ ejercicio: e, numero }) {
       return <View key={s.numero_serie} style={propios.serie}>
         <Text style={propios.numero}>{s.numero_serie}</Text>
         <View style={{ flex: 1, gap: 2 }}>
-          <Text style={propios.carga}>{s.reps ? `${s.reps} rep. · ` : ""}{textoCarga(s)}</Text>
+          <Text style={propios.carga}>{s.reps ? `${repeticiones(s.reps)} · ` : ""}{textoCarga(s)}</Text>
           {barra ? <Text style={styles.meta}>{barra}</Text> : null}
         </View>
       </View>;
